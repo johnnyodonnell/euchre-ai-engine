@@ -1,0 +1,93 @@
+/* Docked at the stage's bottom right, as in the poker apps. */
+.action-dock {
+  position: absolute;
+  right: 24px;
+  bottom: 22px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.btn {
+  min-width: 150px;
+  height: 64px;
+  padding: 0 22px;
+  border-radius: 8px;
+  border: 1px solid #3c424e;
+  background: linear-gradient(180deg, #2b3039 0%, #1b1e25 100%);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: #f2f3f5;
+  font-family: inherit;
+  font-size: 26px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.08s;
+}
+
+.btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #353b46 0%, #23272f 100%);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-pass {
+  border-bottom: 3px solid #8a909c;
+}
+
+.btn-make {
+  border-bottom: 3px solid #17a673;
+}
+
+.btn-suit {
+  min-width: 96px;
+  font-size: 40px;
+}
+
+.btn-suit.red {
+  color: #ff3b4e;
+}
+
+.btn-go {
+  min-width: 240px;
+  border-color: #17a673;
+  background: linear-gradient(180deg, #1aa676 0%, #0f7a55 100%);
+}
+
+.btn-go:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1fb883 0%, #128a60 100%);
+}
+
+/* The Alone toggle above the bid buttons. */
+.btn-alone {
+  padding: 6px 18px;
+  border-radius: 6px;
+  border: 1px solid #3c424e;
+  background: rgba(20, 24, 31, 0.85);
+  color: #aab2bf;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-alone.on {
+  border-color: #e3a21a;
+  color: #f7c23d;
+}

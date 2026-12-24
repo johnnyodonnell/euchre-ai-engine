@@ -1,0 +1,20 @@
+.kitty,
+.trick-card {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.kitty {
+  z-index: 1;
+}
+
+/* The rest of the kitty peeks out under the turned-up card. */
+.kitty-under {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+}
+
+.kitty > .card {
+  position: relative;
+}

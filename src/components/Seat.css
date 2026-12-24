@@ -1,0 +1,82 @@
+/* A seat is a zero-size anchor at the center of its name plate; everything
+   else is positioned around that point (as in the poker apps). */
+.seat {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.seat-plate {
+  position: absolute;
+  left: -92px;
+  top: -28px;
+  width: 184px;
+  height: 56px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2c313c 0%, #1a1d24 55%, #121419 100%);
+  border: 1px solid #424857;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: opacity 0.2s;
+}
+
+.seat-name {
+  font-size: 24px;
+  font-weight: 600;
+  color: #f2f3f5;
+}
+
+/* A bot's cards sit above its plate, overlapped, tucked behind its top edge. */
+.seat-cards {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: -118px;
+  transform: translateX(-50%);
+  display: flex;
+}
+
+.seat-cards .card + .card {
+  margin-left: -30px;
+}
+
+.seat.sitting-out .seat-plate {
+  opacity: 0.4;
+}
+
+/* Bid tab, on the plate's top-left edge. */
+.seat-label {
+  position: absolute;
+  z-index: 3;
+  left: -84px;
+  top: -56px;
+  padding: 0 10px;
+  height: 28px;
+  line-height: 28px;
+  border-radius: 6px 6px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #fff;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.label-made {
+  background: linear-gradient(180deg, #19a777, #0f805a);
+}
+
+.label-alone {
+  background: linear-gradient(180deg, #e7a321, #b87a0c);
+}
+
+.label-muted {
+  background: #2c313a;
+  color: #8c929d;
+}

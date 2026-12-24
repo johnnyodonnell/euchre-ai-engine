@@ -1,0 +1,20 @@
+/* Pinned to the window's top-left, outside the scaled stage. */
+.show-cards {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 10;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #3c424e;
+  background: rgba(20, 24, 31, 0.85);
+  color: #aab2bf;
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.show-cards.on {
+  border-color: #e3a21a;
+  color: #f7c23d;
+}

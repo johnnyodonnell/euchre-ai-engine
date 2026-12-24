@@ -1,0 +1,78 @@
+.side-panel {
+  position: absolute;
+  top: 70px;
+  z-index: 4;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2c313c 0%, #1a1d24 55%, #121419 100%);
+  border: 1px solid #424857;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  color: #f2f3f5;
+}
+
+.panel-title,
+.panel-note,
+.score-head {
+  font-size: 16px;
+  font-weight: 600;
+  color: #8c929d;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.trump-panel {
+  left: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 170px;
+}
+
+.trump-suit {
+  font-size: 64px;
+  line-height: 1.1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.trump-suit.red {
+  color: #ff3b4e;
+}
+
+.trump-suit.black {
+  color: #f2f3f5;
+}
+
+.trump-maker {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.score-panel {
+  right: 34px;
+}
+
+.score-row {
+  display: grid;
+  grid-template-columns: 170px 86px 86px;
+  align-items: baseline;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.score-team {
+  text-align: left;
+}
+
+.score-points {
+  font-size: 26px;
+  font-weight: 700;
+  color: #f7c23d;
+}
+
+.panel-note {
+  margin-top: 4px;
+  text-align: right;
+  font-size: 14px;
+}

@@ -1,0 +1,17 @@
+/* Your cards, face up above your plate. */
+.hand {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 8px;
+}
+
+/* Not your turn: no card can be picked. */
+.hand.locked {
+  pointer-events: none;
+}
+
+.hand.sitting-out {
+  filter: grayscale(0.35) brightness(0.6);
+}
