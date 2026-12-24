@@ -27,7 +27,7 @@ import Table from "./ui/foxlite/Table";   // current: fox-lite's light look
   look: white cards with thin borders, slate card backs, and the trick in a
   white table box. Partner sits above it, Ada and Boyd at the sides, and you
   below; each bot's name is on the far side of its cards from the table. The
-  dealer button sits in the table box, beside the dealer's slot. The turned-up card, then
+  red dealer button sits in the table box, on the dealer's card slot. The turned-up card, then
   trump and who called it, sits top left; each team's tricks and points sit
   top right. Bid pills show only while bidding. Results appear in a banner over
   the page. It's kept short, to fit more screens.

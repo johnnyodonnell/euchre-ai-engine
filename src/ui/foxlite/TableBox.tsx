@@ -14,18 +14,19 @@ export default function TableBox({ trick, trickWinner, dealer }: TableBoxProps) 
   return (
     <div className="table">
       <div className="trick">
-        {/* In the corner one step clockwise from the dealer's slot (the way
-            the deal passes): right of Partner's, below Boyd's, left of
-            yours, above Ada's. */}
-        <div className={`dealer-button dealer-button--${dealer}`} title="Dealer">
-          D
-        </div>
         {[2, 1, 3, 0].map((seat) => {
           const play = trick.find((p) => p.seat === seat);
           const classes = `trick__slot trick__slot--${seat}${trickWinner === seat ? " trick__slot--winner" : ""}`;
           return (
             <div key={seat} className={classes}>
               {play ? <Card card={play.card} /> : <Card empty />}
+              {seat === dealer && (
+                // On the dealer's own slot, at the corner that faces the
+                // dealer and that a card leaves empty.
+                <div className={`dealer-button dealer-button--${seat}`} title="Dealer">
+                  D
+                </div>
+              )}
             </div>
           );
         })}
