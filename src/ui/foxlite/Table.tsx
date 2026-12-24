@@ -72,7 +72,7 @@ export default function Table({
 
         <div className="area-left">{bot(1, "left")}</div>
         <div className="area-table">
-          <TableBox trick={state.trick} trickWinner={state.trickWinner} />
+          <TableBox trick={state.trick} trickWinner={state.trickWinner} dealer={state.dealer} />
         </div>
         <div className="area-right">{bot(3, "right")}</div>
 

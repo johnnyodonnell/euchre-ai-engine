@@ -10,7 +10,8 @@ replace it later without touching the UI. This is the same pattern as the
 sibling `fox-lite-ai-engine`, `chess-ai-engine` and the poker repos.
 
 The bots play instantly. A finished trick stays on the table, the winner
-highlighted, until you click anywhere. **Show cards** (top left, remembered)
+highlighted, until you click anywhere, except while you sit out (your partner
+went alone), when the hand plays straight through to its result. **Show cards** (top left, remembered)
 turns the bots' cards face up.
 
 ## Two table UIs
@@ -25,7 +26,8 @@ import Table from "./ui/foxlite/Table";   // current: fox-lite's light look
 - **fox-lite** (`src/ui/foxlite`, the default) uses `fox-lite-ai-engine`'s light
   look: white cards with thin borders, slate card backs, and the trick in a
   white table box. Partner sits above it, Ada and Boyd at the sides, and you
-  below; each bot's name is on the far side of its cards from the table. The turned-up card, then
+  below; each bot's name is on the far side of its cards from the table. The
+  dealer button sits in the table box, beside the dealer's slot. The turned-up card, then
   trump and who called it, sits top left; each team's tricks and points sit
   top right. Bid pills show only while bidding. Results appear in a banner over
   the page. It's kept short, to fit more screens.
@@ -91,8 +93,8 @@ src/
       app.css           every style: theme, cards, pills, table box, banner
       TrumpBox          the turned-up card while bidding, then trump
       Score             each team's tricks this hand and points
-      BotSeat, SeatMeta a bot's cards; a seat's name, dealer and bid pills
-      TableBox          the trick, the winner highlighted
+      BotSeat, SeatMeta a bot's cards; a seat's name and bid pill
+      TableBox          the trick, the winner highlighted; the dealer button
       Hand, BidBar      your cards (locked when it isn't your turn); bids
       Banner            a hand's result, a thrown-in hand, the game's end
       Card

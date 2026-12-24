@@ -14,12 +14,18 @@ import { bestMove } from "../engine/random";
 const BOT_PHASES = new Set(["bid1", "bid2", "discard", "play"]);
 
 // Run the bots until the human is to act, a trick is finished (it waits for a
-// click), or the hand is over. No artificial delay: each move is awaited only
+// click), or the hand is over. While you sit out (your partner went alone) the
+// tricks aren't held for a click: the hand plays straight through to its
+// result. No artificial delay: each move is awaited only
 // so an async engine can replace the random one. The step cap is a
 // runaway-loop backstop.
 async function advance(start: GameState): Promise<GameState> {
   let s = start;
   for (let step = 0; step < 1000; step++) {
+    if (s.phase === "trick-done" && s.sittingOut === HUMAN) {
+      s = collectTrick(s);
+      continue;
+    }
     if (!BOT_PHASES.has(s.phase) || s.toAct === HUMAN) break;
     const next = applyAction(s, await bestMove(s));
     if (next === s) throw new Error(`The bot made an illegal move in ${s.phase}`);

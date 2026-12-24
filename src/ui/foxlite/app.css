@@ -271,11 +271,6 @@ body {
   border-color: var(--highlight-line);
 }
 
-.pill--dealer {
-  padding: 0.2rem 0.5rem;
-  color: var(--muted);
-}
-
 /* your hand */
 
 .hand {
@@ -326,6 +321,29 @@ body {
 .trick__slot--winner {
   background: var(--highlight);
 }
+
+/* The dealer button, 28px, in a corner of the trick area beside the dealer's
+   slot. Slots are 76x108: Partner's at (82, 0), Ada's at (0, 72), Boyd's at
+   (164, 72), yours at (82, 144). */
+.dealer-button {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--text);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.dealer-button--2 { left: 172px; top: 40px; }
+.dealer-button--3 { left: 188px; top: 190px; }
+.dealer-button--0 { left: 40px; top: 184px; }
+.dealer-button--1 { left: 24px; top: 34px; }
 
 /* trump box (fox-lite's decree display) */
 
