@@ -1,19 +1,7 @@
-import { rankLabel } from "../engine/game";
-import type { Card as CardType, Suit } from "../engine/game";
+import { rankLabel } from "../../engine/game";
+import type { Card as CardType } from "../../engine/game";
+import { isRed, suitSymbol } from "../shared/labels";
 import "./Card.css";
-
-const SUIT_SYMBOLS: Record<Suit, string> = {
-  h: "♥",
-  d: "♦",
-  c: "♣",
-  s: "♠",
-};
-
-export function suitSymbol(suit: Suit): string {
-  return SUIT_SYMBOLS[suit];
-}
-
-export const isRed = (suit: Suit): boolean => suit === "h" || suit === "d";
 
 interface CardProps {
   card?: CardType;
@@ -42,7 +30,7 @@ export default function Card({ card, faceDown, size = "lg", onClick, dimmed, lit
   ]
     .filter(Boolean)
     .join(" ");
-  const suit = SUIT_SYMBOLS[card.suit];
+  const suit = suitSymbol(card.suit);
   const face = (
     <>
       <span className="card-rank">{rankLabel(card.rank)}</span>

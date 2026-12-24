@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { HUMAN, SEATS, legalActions } from "../engine/game";
-import type { Action, Card as CardType, GameState } from "../engine/game";
+import { HUMAN, SEATS } from "../../engine/game";
+import type { Card as CardType } from "../../engine/game";
+import { playableIds } from "../shared/labels";
+import type { TableProps } from "../shared/types";
+// The page styles first (reset, dark room, fonts), then the table's.
+import "./page.css";
 import Felt from "./Felt";
 import Seat from "./Seat";
 import Hand from "./Hand";
@@ -11,18 +15,7 @@ import ActionDock from "./ActionDock";
 import HandResult from "./HandResult";
 import ShowCards from "./ShowCards";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "./layout";
-import "./GameTable.css";
-
-interface GameTableProps {
-  state: GameState;
-  busy: boolean;
-  onAct: (action: Action) => void;
-  onCollect: () => void;
-  onNext: () => void;
-  onNewGame: () => void;
-  faceUp: boolean;
-  onToggleFaceUp: () => void;
-}
+import "./Table.css";
 
 // Scale the fixed-size stage to fit the window, preserving its aspect ratio.
 function useStageScale(): number {
@@ -37,7 +30,8 @@ function useStageScale(): number {
   return scale;
 }
 
-export default function GameTable({
+// The poker apps' felt table: a fixed-size stage scaled to fit the window.
+export default function Table({
   state,
   busy,
   onAct,
@@ -46,17 +40,10 @@ export default function GameTable({
   onNewGame,
   faceUp,
   onToggleFaceUp,
-}: GameTableProps) {
+}: TableProps) {
   const scale = useStageScale();
 
-  // Cards you can click now: a card to play, or (as the dealer who picked up)
-  // one to discard. Null locks your hand.
-  const yourTurn = !busy && state.toAct === HUMAN && (state.phase === "play" || state.phase === "discard");
-  const playable = yourTurn
-    ? new Set(
-        legalActions(state).flatMap((a) => (a.type === "play" || a.type === "discard" ? [a.card.id] : [])),
-      )
-    : null;
+  const playable = playableIds(state, busy);
   const pick = (card: CardType) =>
     onAct(state.phase === "discard" ? { type: "discard", card } : { type: "play", card });
 

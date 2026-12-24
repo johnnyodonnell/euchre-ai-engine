@@ -1,4 +1,4 @@
-import type { Card as CardType, Play } from "../engine/game";
+import type { Card as CardType, Play } from "../../engine/game";
 import Card from "./Card";
 import { KITTY_POS, TRICK_POS, at } from "./layout";
 import "./Center.css";

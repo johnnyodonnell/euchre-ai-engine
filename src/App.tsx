@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useGame } from "./hooks/useGame";
-import GameTable from "./components/GameTable";
+// The table UI. Swap this one import to switch UIs: both take the same props
+// (src/ui/shared/types.ts).
+import Table from "./ui/poker/Table";
 
 const SHOW_CARDS_KEY = "euchre-show-cards";
 
@@ -27,7 +29,7 @@ export default function App() {
   };
 
   return (
-    <GameTable
+    <Table
       state={state}
       busy={busy}
       onAct={act}

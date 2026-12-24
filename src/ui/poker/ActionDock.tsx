@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { HUMAN, SUITS, SUIT_NAMES } from "../engine/game";
-import type { Action, GameState } from "../engine/game";
-import { isRed, suitSymbol } from "./Card";
+import { HUMAN, SUITS, SUIT_NAMES } from "../../engine/game";
+import type { Action, GameState } from "../../engine/game";
+import { isRed, suitSymbol } from "../shared/labels";
 import "./ActionDock.css";
 
 interface ActionDockProps {

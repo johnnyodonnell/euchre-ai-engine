@@ -1,6 +1,6 @@
-import { NAMES, TARGET_SCORE, TEAM_NAMES } from "../engine/game";
-import type { Suit } from "../engine/game";
-import { isRed, suitSymbol } from "./Card";
+import { TARGET_SCORE, TEAM_NAMES } from "../../engine/game";
+import type { Suit } from "../../engine/game";
+import { isRed, makerLine, suitSymbol } from "../shared/labels";
 import "./SidePanels.css";
 
 interface TrumpPanelProps {
@@ -17,7 +17,7 @@ export function TrumpPanel({ trump, maker, alone }: TrumpPanelProps) {
       <div className="panel-title">Trump</div>
       <div className={`trump-suit ${isRed(trump) ? "red" : "black"}`}>{suitSymbol(trump)}</div>
       <div className="trump-maker">
-        {NAMES[maker]} called it{alone ? " alone" : ""}
+        {makerLine(maker, alone)}
       </div>
     </div>
   );

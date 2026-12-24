@@ -1,4 +1,4 @@
-import type { Card as CardType } from "../engine/game";
+import type { Card as CardType } from "../../engine/game";
 import Card from "./Card";
 import { HAND_POS, at } from "./layout";
 import "./Hand.css";
