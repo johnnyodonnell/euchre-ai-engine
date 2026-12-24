@@ -179,19 +179,16 @@ function trickPower(card: Card, trump: Suit, led: Suit): number {
   return 0;
 }
 
-// Highest first within each suit, the suits alternating colour, with trump
-// (bowers included) first once it's made.
-function suitOrder(trump: Suit | null): Suit[] {
-  if (!trump) return SUITS;
-  const others = SUITS.filter((s) => s !== trump && s !== sameColor(trump));
-  return [trump, others[0], sameColor(trump), others[1]];
-}
+// The order a hand is shown in, left to right: hearts, spades, diamonds, clubs.
+const HAND_ORDER: Suit[] = ["h", "s", "d", "c"];
 
+// Sorted by suit in HAND_ORDER, highest first within each suit. Once trump is
+// made, the left bower sorts with trump (the suit it counts as), and the
+// bowers lead the trump suit.
 export function sortHand(hand: Card[], trump: Suit | null): Card[] {
-  const order = suitOrder(trump);
   return hand.slice().sort((a, b) => {
-    const sa = order.indexOf(effectiveSuit(a, trump));
-    const sb = order.indexOf(effectiveSuit(b, trump));
+    const sa = HAND_ORDER.indexOf(effectiveSuit(a, trump));
+    const sb = HAND_ORDER.indexOf(effectiveSuit(b, trump));
     if (sa !== sb) return sa - sb;
     if (trump) {
       const led = effectiveSuit(a, trump);
