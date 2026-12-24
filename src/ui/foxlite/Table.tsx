@@ -30,14 +30,20 @@ export default function Table({
   const pick = (card: CardType) =>
     onAct(state.phase === "discard" ? { type: "discard", card } : { type: "play", card });
 
-  const bot = (seat: number) => (
+  // Bid pills show only while bidding: once trump is made, the trump box says
+  // who made it.
+  const bidding = state.phase === "bid1" || state.phase === "bid2";
+  const bidOf = (seat: number) => (bidding ? state.bids[seat] : null);
+
+  const bot = (seat: number, side = false) => (
     <BotSeat
       seat={seat}
       cards={state.hands[seat]}
-      bid={state.bids[seat]}
+      bid={bidOf(seat)}
       isDealer={state.dealer === seat}
       sittingOut={state.sittingOut === seat}
       faceUp={faceUp}
+      side={side}
     />
   );
   const waiting = state.phase === "trick-done";
@@ -61,20 +67,20 @@ export default function Table({
         </div>
         <div className="area-partner">{bot(2)}</div>
         <div className="area-score">
-          <Score score={state.score} />
+          <Score score={state.score} tricksWon={state.tricksWon} />
         </div>
 
-        <div className="area-left">{bot(1)}</div>
+        <div className="area-left">{bot(1, true)}</div>
         <div className="area-table">
-          <TableBox trick={state.trick} trickWinner={state.trickWinner} tricksWon={state.tricksWon} />
+          <TableBox trick={state.trick} trickWinner={state.trickWinner} />
         </div>
-        <div className="area-right">{bot(3)}</div>
+        <div className="area-right">{bot(3, true)}</div>
 
         <div className={`area-you seat${state.sittingOut === HUMAN ? " seat--out" : ""}`}>
           <Hand cards={state.hands[HUMAN]} locked={!yourTurn} playable={playable} onPick={pick} />
           <SeatMeta
             seat={HUMAN}
-            bid={state.bids[HUMAN]}
+            bid={bidOf(HUMAN)}
             isDealer={state.dealer === HUMAN}
             sittingOut={state.sittingOut === HUMAN}
           />

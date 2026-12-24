@@ -42,7 +42,7 @@ body {
    the table and Boyd in the middle; your hand and bids at the bottom. */
 .layout {
   display: grid;
-  grid-template-columns: 250px auto 250px;
+  grid-template-columns: 330px auto 330px;
   grid-template-areas:
     'trump partner score'
     'left  table   right'
@@ -203,6 +203,26 @@ body {
   letter-spacing: 0.04em;
 }
 
+/* Ada and Boyd: the name and pills to the right of the cards, stacked. The
+   fan keeps a full hand's width, its cards against the name, so the name
+   doesn't move as cards are played. */
+.seat--side {
+  flex-direction: row;
+  gap: 0.75rem;
+}
+
+.seat--side .fan {
+  min-width: calc(64px + 4 * 36px);
+  justify-content: flex-end;
+}
+
+.seat--side .seat__meta {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 96px;
+}
+
 .seat--out .seat__name {
   opacity: 0.6;
 }
@@ -258,21 +278,11 @@ body {
 
 .table {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 2rem;
+  justify-content: center;
+  padding: 1rem 1.5rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-}
-
-.table__tricks {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* Four slots in a staggered cross: Partner's on top, yours at the bottom, Ada's
@@ -310,8 +320,7 @@ body {
   justify-content: center;
 }
 
-.trump__label,
-.score__label {
+.trump__label {
   font-size: 0.75rem;
   color: var(--muted);
   text-transform: uppercase;
@@ -332,13 +341,51 @@ body {
   font-weight: 600;
 }
 
-/* score */
+/* score: each team's tricks this hand and points, in a small white table */
 
 .score {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 0.35rem 0.4rem;
+}
+
+.score th,
+.score td {
+  padding: 0.25rem 0.6rem;
+  text-align: center;
+}
+
+.score thead th,
+.score tfoot td {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.score tbody th {
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.score tbody td {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.score__points {
+  font-weight: 700;
+}
+
+.score tfoot td {
+  text-align: right;
+  font-size: 0.65rem;
 }
 
 /* buttons */

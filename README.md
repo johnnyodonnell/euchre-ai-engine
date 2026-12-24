@@ -24,9 +24,11 @@ import Table from "./ui/foxlite/Table";   // current: fox-lite's light look
 
 - **fox-lite** (`src/ui/foxlite`, the default) uses `fox-lite-ai-engine`'s light
   look: white cards with thin borders, slate card backs, and the trick in a
-  white table box. Partner sits above it, Ada and Boyd at the sides, and you
-  below. The turned-up card, then trump, sits top left; the score sits top
-  right. Results appear in a banner over the page.
+  white table box. Partner sits above it, Ada and Boyd at the sides (their
+  names to the right of their cards), and you below. The turned-up card, then
+  trump and who called it, sits top left; each team's tricks and points sit
+  top right. Bid pills show only while bidding. Results appear in a banner over
+  the page. It's kept short, to fit more screens.
 - **poker** (`src/ui/poker`) uses the 6-max poker app's table: a dark room, an
   oval green felt, name plates with tabs for each seat's bid, and the result
   written on the felt. It's a fixed-size stage that scales to fit the window.
@@ -88,9 +90,9 @@ src/
       Table             the page and its three-by-three grid
       app.css           every style: theme, cards, pills, table box, banner
       TrumpBox          the turned-up card while bidding, then trump
-      Score             team points
+      Score             each team's tricks this hand and points
       BotSeat, SeatMeta a bot's cards; a seat's name, dealer and bid pills
-      TableBox          team tricks and the trick, the winner highlighted
+      TableBox          the trick, the winner highlighted
       Hand, BidBar      your cards (locked when it isn't your turn); bids
       Banner            a hand's result, a thrown-in hand, the game's end
       Card
