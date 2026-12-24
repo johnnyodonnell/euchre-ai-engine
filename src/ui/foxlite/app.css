@@ -1,0 +1,476 @@
+/* The fox-lite table's single stylesheet: fox-lite-ai-engine's light theme,
+   cards, pills, table box and banner, laid out for four seats. */
+
+:root {
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --line: #d4d4d8;
+  --text: #18181b;
+  --muted: #71717a;
+  --highlight: #fef9c3;
+  --highlight-line: #eab308;
+  --suit-red: #dc2626;
+  --suit-black: #18181b;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* The whole window: a finished trick waits for a click anywhere on it. */
+.page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 2.5rem 1rem 1rem;
+}
+
+.page--waiting-click {
+  cursor: pointer;
+}
+
+/* Three by three: the trump box, Partner and the score along the top; Ada,
+   the table and Boyd in the middle; your hand and bids at the bottom. */
+.layout {
+  display: grid;
+  grid-template-columns: 250px auto 250px;
+  grid-template-areas:
+    'trump partner score'
+    'left  table   right'
+    '.     you     .';
+  gap: 1.5rem 2rem;
+  align-items: center;
+  justify-items: center;
+}
+
+.area-trump { grid-area: trump; }
+.area-partner { grid-area: partner; }
+.area-score { grid-area: score; }
+.area-left { grid-area: left; }
+.area-table { grid-area: table; }
+.area-right { grid-area: right; }
+.area-you { grid-area: you; }
+
+/* card */
+
+.card {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 96px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: inherit;
+  color: var(--suit-black);
+  user-select: none;
+}
+
+.card--red {
+  color: var(--suit-red);
+}
+
+/* Rank over a small suit in the top-left corner, so an overlapped card can
+   still be read; a big suit in the bottom-right. */
+.card__corner {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.card__rank {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.card__suit-small {
+  font-size: 0.95rem;
+}
+
+.card__suit {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.card--small {
+  width: 48px;
+  height: 72px;
+  border-radius: 6px;
+}
+
+.card--small .card__rank {
+  font-size: 1.05rem;
+}
+
+.card--small .card__suit-small {
+  font-size: 0.75rem;
+}
+
+.card--small .card__suit {
+  font-size: 1.35rem;
+}
+
+.card--face-down {
+  background: repeating-linear-gradient(
+      45deg,
+      #475569,
+      #475569 6px,
+      #334155 6px,
+      #334155 12px
+    );
+  border-color: #334155;
+}
+
+.card--empty {
+  background: transparent;
+  border-style: dashed;
+}
+
+.card--clickable {
+  cursor: pointer;
+  transition: transform 0.05s ease, box-shadow 0.15s ease;
+}
+
+.card--clickable:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.card--clickable:active {
+  transform: translateY(-2px);
+}
+
+.card--dimmed {
+  opacity: 0.4;
+}
+
+/* seats */
+
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* A bot's cards, overlapped. Keeps its footprint when the hand empties or the
+   bot sits out, so the layout doesn't jump. */
+.fan {
+  display: flex;
+  min-height: 96px;
+}
+
+.fan .card + .card {
+  margin-left: -28px;
+}
+
+/* Edge each overlapped back so the cards don't merge into one block. */
+.fan .card--face-down + .card--face-down {
+  box-shadow: -2px 0 4px rgba(15, 23, 42, 0.35);
+}
+
+.seat__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.6rem;
+}
+
+.seat__name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.seat--out .seat__name {
+  opacity: 0.6;
+}
+
+/* pills (fox-lite's score badges) */
+
+.pill {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  white-space: nowrap;
+}
+
+.pill--muted {
+  color: var(--muted);
+}
+
+.pill--made {
+  border-color: #a1a1aa;
+}
+
+.pill--alone {
+  background: var(--highlight);
+  border-color: var(--highlight-line);
+}
+
+.pill--dealer {
+  padding: 0.2rem 0.5rem;
+  color: var(--muted);
+}
+
+/* your hand */
+
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  min-height: 96px;
+}
+
+/* Not your turn: no card can be picked before the bots have moved. */
+.hand--locked {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* table box with the trick */
+
+.table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.table__tricks {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Four slots in a staggered cross: Partner's on top, yours at the bottom, Ada's
+   and Boyd's either side, overlapping the others' rows a little. */
+.trick {
+  position: relative;
+  width: 240px;
+  height: 252px;
+}
+
+.trick__slot {
+  position: absolute;
+  padding: 6px;
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.trick__slot--2 { top: 0; left: 82px; }
+.trick__slot--1 { top: 72px; left: 0; }
+.trick__slot--3 { top: 72px; right: 0; }
+.trick__slot--0 { bottom: 0; left: 82px; }
+
+.trick__slot--winner {
+  background: var(--highlight);
+}
+
+/* trump box (fox-lite's decree display) */
+
+.trump {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 120px;
+  justify-content: center;
+}
+
+.trump__label,
+.score__label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.trump__suit {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.trump__suit--red {
+  color: var(--suit-red);
+}
+
+.trump__maker {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* score */
+
+.score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* buttons */
+
+.btn {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0.6rem 1.5rem;
+  color: #ffffff;
+  background: var(--text);
+  border: 1px solid var(--text);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.btn:hover {
+  opacity: 0.85;
+}
+
+.btn--secondary {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.btn--suit {
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 0.45rem 1.1rem;
+}
+
+.btn--suit-red {
+  color: var(--suit-red);
+}
+
+.btn--on {
+  background: var(--highlight);
+  border-color: var(--highlight-line);
+}
+
+.bids {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+/* banner */
+
+.banner {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 24, 27, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  z-index: 10;
+}
+
+.banner__title {
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.4rem;
+  font-weight: 700;
+  padding: 0.6rem 1.25rem;
+  border-radius: 8px;
+}
+
+.banner__subtitle {
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0.4rem 1rem;
+  border-radius: 8px;
+}
+
+.banner__table {
+  background: var(--surface);
+  border-radius: 8px;
+  border-collapse: collapse;
+  overflow: hidden;
+}
+
+.banner__table th,
+.banner__table td {
+  padding: 0.5rem 1rem;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.banner__table thead th {
+  background: var(--bg);
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.banner__table tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.banner__table tr:last-child td,
+.banner__table tr:last-child th {
+  border-bottom: none;
+}
+
+/* Show cards toggle, pinned to the window's top-left. */
+.show-cards {
+  position: fixed;
+  left: 14px;
+  top: 14px;
+  z-index: 5;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.3rem 0.8rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.show-cards--on {
+  color: var(--text);
+  background: var(--highlight);
+  border-color: var(--highlight-line);
+}

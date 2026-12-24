@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useGame } from "./hooks/useGame";
 // The table UI. Swap this one import to switch UIs: both take the same props
 // (src/ui/shared/types.ts).
-import Table from "./ui/poker/Table";
+import Table from "./ui/foxlite/Table"; // or "./ui/poker/Table": the felt table
 
 const SHOW_CARDS_KEY = "euchre-show-cards";
 
