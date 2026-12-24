@@ -7,13 +7,33 @@ across from you, against two bots, Ada (left) and Boyd (right).
 The v1 AI engine is **random**: every bot makes a random legal move. The engine
 module exposes a single `bestMove(state)` function, so a trained engine can
 replace it later without touching the UI. This is the same pattern as the
-sibling `fox-lite-ai-engine`, `chess-ai-engine` and the poker repos. The table
-is the 6-max poker app's: a dark room, an oval green felt, name plates with tabs
-for each seat's bid, and card backs for the bots.
+sibling `fox-lite-ai-engine`, `chess-ai-engine` and the poker repos.
 
-The bots play instantly. A finished trick stays on the table, the winning card
-lit, until you click anywhere. **Show cards** (top left, remembered) turns the
-bots' cards face up.
+The bots play instantly. A finished trick stays on the table, the winner
+highlighted, until you click anywhere. **Show cards** (top left, remembered)
+turns the bots' cards face up.
+
+## Two table UIs
+
+There are two interchangeable tables, and `App.tsx` renders the one it imports:
+
+```ts
+import Table from "./ui/foxlite/Table";   // current: fox-lite's light look
+// import Table from "./ui/poker/Table";  // the poker apps' green felt
+```
+
+- **fox-lite** (`src/ui/foxlite`, the default) uses `fox-lite-ai-engine`'s light
+  look: white cards with thin borders, slate card backs, and the trick in a
+  white table box. Partner sits above it, Ada and Boyd at the sides, and you
+  below. The turned-up card, then trump, sits top left; the score sits top
+  right. Results appear in a banner over the page.
+- **poker** (`src/ui/poker`) uses the 6-max poker app's table: a dark room, an
+  oval green felt, name plates with tabs for each seat's bid, and the result
+  written on the felt. It's a fixed-size stage that scales to fit the window.
+
+Both take the same props (`src/ui/shared/types.ts`) and share their wording
+(`src/ui/shared/labels.ts`). Each UI brings its own page styles and fonts, and
+only the imported one is bundled, but `npm run build` type-checks both.
 
 ## Running locally
 
@@ -23,8 +43,7 @@ npm run dev        # or: ./run-local.sh
 ```
 
 Then open the printed URL. `npm run build` type-checks and produces a
-production build in `dist/`. Desktop browsers only — the table is a fixed-size
-stage that scales to fit the window.
+production build in `dist/`. Desktop browsers only.
 
 ## Rules
 
@@ -38,7 +57,7 @@ stage that scales to fit the window.
   other three suits. If everyone passes again, the hand is thrown in and the
   next dealer deals (no stick the dealer).
 - **Going alone**: whoever makes trump may go alone, choosing it with the bid
-  (the **Alone** toggle above your bid buttons). Their partner sits out.
+  (the **Alone** toggle next to your bid buttons). Their partner sits out.
 - **Ranks**: in trump, the right bower (its jack), the left bower (the jack of
   the same colour), then A, K, Q, 10, 9. The left bower counts as a trump for
   everything, following suit included. Other suits run A, K, Q, J, 10, 9.
@@ -55,24 +74,32 @@ stage that scales to fit the window.
 ```
 src/
   main.tsx              entry — mounts <App>
-  App.tsx               the game hook + the Show cards setting -> <GameTable>
-  App.css               global reset + fonts
+  App.tsx               the game hook + the Show cards setting -> <Table>
   engine/
     game.ts             pure Euchre rules — no React, no side effects
     random.ts           the AI — bestMove(state) returns a random legal move
   hooks/
     useGame.ts          holds the state; runs the bots to your next decision
-  components/
-    layout.ts           stage size and every seat/trick/dealer position
-    GameTable           scaled stage; composes everything below
-    Felt                rail + green felt
-    Seat                name plate, bid tab, a bot's cards
-    Hand                your cards (locked when it isn't your turn)
-    Center              the turned-up card while bidding, then the trick
-    SidePanels          trump and who called it; team tricks and points
-    ActionDock          bid buttons + Alone, or Next hand / New game
-    HandResult          a hand's points, a thrown-in hand, the game's winner
-    Card, DealerButton, ShowCards
+  ui/
+    shared/
+      types.ts          TableProps, the contract both tables implement
+      labels.ts         bid labels, result lines, playable cards, suit symbols
+    foxlite/            the fox-lite table (default)
+      Table             the page and its three-by-three grid
+      app.css           every style: theme, cards, pills, table box, banner
+      TrumpBox          the turned-up card while bidding, then trump
+      Score             team points
+      BotSeat, SeatMeta a bot's cards; a seat's name, dealer and bid pills
+      TableBox          team tricks and the trick, the winner highlighted
+      Hand, BidBar      your cards (locked when it isn't your turn); bids
+      Banner            a hand's result, a thrown-in hand, the game's end
+      Card
+    poker/              the poker felt table
+      Table             scaled stage; composes everything below
+      page.css          reset, dark room, fonts
+      layout.ts         stage size and every seat/trick/dealer position
+      Felt, Seat, Hand, Center, SidePanels, ActionDock, HandResult,
+      Card, DealerButton, ShowCards
 ```
 
 ## The engine contract
