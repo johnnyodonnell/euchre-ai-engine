@@ -24,8 +24,8 @@ import Table from "./ui/foxlite/Table";   // current: fox-lite's light look
 
 - **fox-lite** (`src/ui/foxlite`, the default) uses `fox-lite-ai-engine`'s light
   look: white cards with thin borders, slate card backs, and the trick in a
-  white table box. Partner sits above it, Ada and Boyd at the sides (their
-  names to the right of their cards), and you below. The turned-up card, then
+  white table box. Partner sits above it, Ada and Boyd at the sides, and you
+  below; each bot's name is on the far side of its cards from the table. The turned-up card, then
   trump and who called it, sits top left; each team's tricks and points sit
   top right. Bid pills show only while bidding. Results appear in a banner over
   the page. It's kept short, to fit more screens.

@@ -9,15 +9,16 @@ interface BotSeatProps {
   isDealer: boolean;
   sittingOut: boolean;
   faceUp: boolean;
-  // Ada and Boyd sit at the sides, with their name to the right of their cards.
-  side?: boolean;
+  // Where the bot sits, which puts its name on the outer side of its cards:
+  // above Partner's (top), left of Ada's, right of Boyd's.
+  side: "top" | "left" | "right";
 }
 
 // A bot: its cards overlapped (face down unless Show cards is on), then its
-// name and pills, below them or (at the sides) to their right. A bot that sits
+// name and pills on the outer side, away from the table. A bot that sits
 // out shows no cards.
 export default function BotSeat({ seat, cards, bid, isDealer, sittingOut, faceUp, side }: BotSeatProps) {
-  const classes = ["seat", side ? "seat--side" : "", sittingOut ? "seat--out" : ""];
+  const classes = ["seat", side === "top" ? "seat--top" : `seat--side seat--${side}`, sittingOut ? "seat--out" : ""];
   return (
     <div className={classes.filter(Boolean).join(" ")}>
       <div className="fan">

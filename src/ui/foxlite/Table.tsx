@@ -35,7 +35,7 @@ export default function Table({
   const bidding = state.phase === "bid1" || state.phase === "bid2";
   const bidOf = (seat: number) => (bidding ? state.bids[seat] : null);
 
-  const bot = (seat: number, side = false) => (
+  const bot = (seat: number, side: "top" | "left" | "right") => (
     <BotSeat
       seat={seat}
       cards={state.hands[seat]}
@@ -65,16 +65,16 @@ export default function Table({
         <div className="area-trump">
           <TrumpBox state={state} />
         </div>
-        <div className="area-partner">{bot(2)}</div>
+        <div className="area-partner">{bot(2, "top")}</div>
         <div className="area-score">
           <Score score={state.score} tricksWon={state.tricksWon} />
         </div>
 
-        <div className="area-left">{bot(1, true)}</div>
+        <div className="area-left">{bot(1, "left")}</div>
         <div className="area-table">
           <TableBox trick={state.trick} trickWinner={state.trickWinner} />
         </div>
-        <div className="area-right">{bot(3, true)}</div>
+        <div className="area-right">{bot(3, "right")}</div>
 
         <div className={`area-you seat${state.sittingOut === HUMAN ? " seat--out" : ""}`}>
           <Hand cards={state.hands[HUMAN]} locked={!yourTurn} playable={playable} onPick={pick} />
