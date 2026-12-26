@@ -9,7 +9,7 @@ use euchre_core::encode::INPUTS;
 use euchre_core::hand::MOVES;
 use tch::Tensor;
 
-use crate::net::{pieces, POLICY};
+use crate::net::{pieces, Which, POLICY};
 
 const FLOAT: i64 = 1;
 
@@ -110,7 +110,7 @@ fn port(name: &str, width: usize) -> Message {
 
 /// Input: `input` [batch, 741]. Output: `policy` [batch, 33], before hiding illegal moves.
 pub fn write(flat: &Tensor, path: &Path) {
-    let mut g = Graph { weights: pieces(&flat.to_device(tch::Device::Cpu)), message: Message::default() };
+    let mut g = Graph { weights: pieces(&flat.to_device(tch::Device::Cpu), Which::Player), message: Message::default() };
     let mut x = g.linear(0, "input", "stem");
     for i in (2..POLICY).step_by(8) {
         let h = g.norm_gelu_linear(i, &x);

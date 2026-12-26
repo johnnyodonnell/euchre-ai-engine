@@ -30,6 +30,9 @@ pub const INPUTS: usize = 741;
 /// The inputs packed one per bit, lowest bit first.
 pub const PACKED: usize = 96;
 
+/// What the training helper sees as well (see `encode_hidden`), packed.
+pub const HIDDEN: usize = 12;
+
 struct Bits([u64; PACKED / 8]);
 
 impl Bits {
@@ -113,5 +116,20 @@ pub fn encode(h: &Hand) -> [u8; PACKED] {
     for (o, w) in out.chunks_exact_mut(8).zip(b.0) {
         o.copy_from_slice(&w.to_le_bytes());
     }
+    out
+}
+
+/// What the player can't see: the hands of left, partner and right, then the
+/// dealer's discard (4 x 24). Only the training helper gets this.
+pub fn encode_hidden(h: &Hand) -> [u8; HIDDEN] {
+    let base = h.base_suit();
+    let mut out = [0; HIDDEN];
+    let mut put = |i: usize, cards: u32| {
+        out[3 * i..3 * i + 3].copy_from_slice(&relative_mask(cards, base).to_le_bytes()[..3]);
+    };
+    for i in 1..4 {
+        put(i - 1, h.hands[(h.to_act as usize + i) & 3]);
+    }
+    put(3, if h.discard == NO_CARD { 0 } else { 1 << h.discard });
     out
 }

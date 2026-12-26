@@ -3,17 +3,19 @@
 use std::path::Path;
 
 use euchre_core::bots::{random_move, yardstick_move};
-use euchre_core::encode::{encode, PACKED};
+use euchre_core::encode::{encode, encode_hidden, PACKED};
 use euchre_core::hand::*;
 use euchre_core::rng::Rng;
 use tch::Tensor;
 
-use crate::net::{self, Io};
+use crate::net::{self, Io, Which};
 
 /// Every decision in a batch of hands. Forced moves are left out.
 #[derive(Default)]
 pub struct Decisions {
     pub packed: Vec<u8>,
+    /// What the player couldn't see, for the helper.
+    pub hidden: Vec<u8>,
     /// Legal moves, one bit each.
     pub legal: Vec<i64>,
     pub moves: Vec<u8>,
@@ -72,6 +74,7 @@ pub fn self_play(io: &Io, weights: &[Tensor], n: usize, rng: &mut Rng) -> (Decis
             let h = &mut hands[i as usize];
             let Some(legal) = next_choice(h) else { return false };
             d.packed.extend(encode(h));
+            d.hidden.extend(encode_hidden(h));
             d.legal.push(legal as i64);
             who.push((i, h.to_act));
             true
@@ -125,7 +128,7 @@ impl Player {
             Some(p) => (p, "weights"),
             None => (name, "average"),
         };
-        Player::Net(net::cast(&net::pieces(&net::load(Path::new(path), which, io.device))))
+        Player::Net(net::cast(&net::pieces(&net::load(Path::new(path), which, io.device), Which::Player)))
     }
 }
 

@@ -18,6 +18,9 @@ One neural network learns Euchre by playing itself, on an ASUS Ascent GX10
   fades over the first 250 million hands, keeps it exploring.
 - The network has 741 yes/no inputs (listed in `encode.rs`), 4 residual blocks,
   512 wide, and 33 moves. It never sees another player's cards.
+- A follow-up run can add a helper, a second network that sees all four hands.
+  It's only used in training: it predicts each hand's result better, so the bot
+  learns less from luck.
 - Copies saved for testing use a running average of the weights.
 
 ## How it's measured
@@ -64,6 +67,7 @@ Then on asus-nvidia, in `repo/training`, after `source ./box_env.sh`:
 ```
 R=$EUCHRE_HOME/runs/run1
 ./target/release/euchre train --run $R            # start a run, or carry on
+./target/release/euchre train --run R2 --from $R  # carry on from R's best, with a helper
 ./target/release/euchre match A B --games 20000   # random, yardstick, or a saved copy
 ./target/release/euchre export $R/snapshots/NAME.safetensors current.onnx
 ```

@@ -5,6 +5,10 @@
 //!   snapshots/               the copy saved for each Elo test
 //!   pool.json                ratings and results
 //!   finished                 why the run ended; it won't start again
+//!
+//! A run can also carry on from another's best copy with a helper that sees
+//! every hand (see learn.rs). It keeps the other run's clock and pool, so the
+//! ratings of both are on one scale.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -13,8 +17,8 @@ use euchre_core::rng::Rng;
 use tch::{Device, Tensor};
 
 use crate::elo::{snapshot, Pool, Report};
-use crate::learn::{Bonus, Learner, StepStats};
-use crate::net::{self, Io};
+use crate::learn::{Bonus, Learner, StepStats, Trained};
+use crate::net::{self, Io, Which};
 use crate::play::{self_play, Bidding};
 use crate::util::{flag, hottest, log, num};
 
@@ -35,6 +39,8 @@ const MIN_GAIN: f64 = 5.0;
 const PATIENCE: f64 = 360.0;
 /// By now a healthy run beats random almost always and is still improving.
 const HEALTH_CHECK: f64 = 120.0;
+/// A new helper learns alone for this many minutes before the player listens to it.
+const HELPER_ALONE: f64 = 15.0;
 /// Tests start a little after they're due.
 const SLACK: f64 = 5.0;
 
@@ -45,30 +51,77 @@ struct Run {
     minutes: f64,
     /// When the learning rate dropped, in minutes of training, or -1.
     dropped: f64,
+    /// When this run took over from another, in minutes of training, or 0.
+    began: f64,
 }
 
 impl Run {
-    fn open(dir: PathBuf, device: Device) -> Run {
+    /// Carry on with the run in `dir`, or start it: afresh, or `from` another.
+    fn open(dir: PathBuf, from: Option<PathBuf>, device: Device) -> Run {
         std::fs::create_dir_all(dir.join("snapshots")).expect("make the run folder");
         let path = dir.join("checkpoint.safetensors");
-        if !path.exists() {
-            log(format!("[train] new run, {} weights, {device:?}", net::weight_count()));
-            return Run { dir, learner: Learner::new(net::init(device)), hands: 0.0, minutes: 0.0, dropped: -1.0 };
+        if path.exists() {
+            let run = Run::load(dir, &path, device);
+            log(format!("[train] resuming at step {}, {:.0} minutes in", run.learner.player.step, run.minutes));
+            return run;
         }
-        let get = |name| net::load(&path, name, device);
+        if let Some(from) = from {
+            return Run::take_over(dir, &from, device);
+        }
+        log(format!("[train] new run, {} weights, {device:?}", net::weight_count(Which::Player)));
+        let learner = Learner::new(net::init(Which::Player, device));
+        Run { dir, learner, hands: 0.0, minutes: 0.0, dropped: -1.0, began: 0.0 }
+    }
+
+    fn load(dir: PathBuf, path: &Path, device: Device) -> Run {
+        let get = |name| net::load(path, name, device);
+        // Step, hands, minutes, dropped, then began and the helper's step if there's a helper.
         let p = Vec::<f64>::try_from(get("progress")).expect("progress");
-        log(format!("[train] resuming at step {}, {:.0} minutes in", p[0], p[2]));
-        let learner = Learner::resume(get("weights"), get("m1"), get("m2"), get("average"), p[0] as i64);
-        Run { dir, learner, hands: p[1], minutes: p[2], dropped: p[3] }
+        let player = Trained::resume(get("weights"), Which::Player, get("m1"), get("m2"), p[0] as i64);
+        let helper = p.get(5).map(|&step| {
+            Trained::resume(get("helper"), Which::Helper, get("helper_m1"), get("helper_m2"), step as i64)
+        });
+        let learner = Learner { player, average: get("average"), helper };
+        Run { dir, learner, hands: p[1], minutes: p[2], dropped: p[3], began: *p.get(4).unwrap_or(&0.0) }
+    }
+
+    /// Start with another run's best copy, optimizer state, clock and pool, and a new helper.
+    fn take_over(dir: PathBuf, from: &Path, device: Device) -> Run {
+        let pool = Pool::load(from);
+        let best = pool.best().expect("a tested copy").clone();
+        for file in std::fs::read_dir(from.join("snapshots")).expect("snapshots").flatten() {
+            std::fs::copy(file.path(), dir.join("snapshots").join(file.file_name())).expect("copy a snapshot");
+        }
+        pool.save(&dir);
+        let mut run = Run::load(dir, &from.join("checkpoint.safetensors"), device);
+        let old = run.learner.player;
+        let weights = net::load(&snapshot(from, &best), "average", device);
+        run.learner = Learner {
+            average: weights.copy(),
+            player: Trained::resume(weights, Which::Player, old.m1, old.m2, old.step),
+            helper: Some(Trained::new(net::init(Which::Helper, device), Which::Helper)),
+        };
+        (run.began, run.dropped) = (run.minutes, -1.0);
+        log(format!("[train] carrying on from {best} in {from:?}, with a new helper"));
+        run
     }
 
     fn save(&self) {
-        let l = &self.learner;
-        let progress = Tensor::from_slice(&[l.step as f64, self.hands, self.minutes, self.dropped]);
-        net::save(
-            &self.dir.join("checkpoint.safetensors"),
-            &[("weights", &l.weights), ("average", &l.average), ("m1", &l.m1), ("m2", &l.m2), ("progress", &progress)],
-        );
+        let Learner { player, average, helper } = &self.learner;
+        let mut progress = vec![player.step as f64, self.hands, self.minutes, self.dropped];
+        let mut all = vec![("weights", &player.weights), ("average", average), ("m1", &player.m1), ("m2", &player.m2)];
+        if let Some(h) = helper {
+            progress.extend([self.began, h.step as f64]);
+            all.extend([("helper", &h.weights), ("helper_m1", &h.m1), ("helper_m2", &h.m2)]);
+        }
+        let progress = Tensor::from_slice(&progress);
+        all.push(("progress", &progress));
+        net::save(&self.dir.join("checkpoint.safetensors"), &all);
+    }
+
+    /// The helper is still learning alone.
+    fn helper_alone(&self) -> bool {
+        self.learner.helper.is_some() && self.minutes < self.began + HELPER_ALONE
     }
 
     fn rate(&self) -> f64 {
@@ -93,7 +146,7 @@ impl Run {
             }
         }
         let gain = pool.best_rating(0.0, now) - pool.best_rating(0.0, now - PATIENCE + SLACK);
-        if now - self.dropped.max(0.0) < PATIENCE - SLACK || gain >= MIN_GAIN {
+        if now - self.dropped.max(self.began) < PATIENCE - SLACK || gain >= MIN_GAIN {
             return None;
         }
         if self.dropped >= 0.0 {
@@ -110,7 +163,8 @@ fn next_test(last: f64) -> f64 {
     early.unwrap_or(((last / TEST_EVERY).floor() + 1.0) * TEST_EVERY)
 }
 
-/// `--run DIR` is the run's folder. `--minutes N` stops after N minutes, for a trial.
+/// `--run DIR` is the run's folder. `--from DIR` starts it from another run's
+/// best copy, with a helper. `--minutes N` stops after N minutes, for a trial.
 pub fn train(args: &[String]) {
     let dir = PathBuf::from(flag(args, "--run").expect("--run DIR"));
     let limit: f64 = num(args, "--minutes", f64::INFINITY);
@@ -122,17 +176,17 @@ pub fn train(args: &[String]) {
     tch::manual_seed(seed());
     let io = Io::new(device);
     let mut rng = Rng::new(seed() as u64);
-    let mut run = Run::open(dir, device);
+    let mut run = Run::open(dir, flag(args, "--from").map(PathBuf::from), device);
     let mut pool = Pool::load(&run.dir);
     let mut test_at = next_test(pool.last_test());
 
     let (mut clock, start) = (Instant::now(), run.minutes);
     let (mut minute, mut half_hour) = (Window::new(), Window::new());
     loop {
-        let weights = net::cast(&net::pieces(&run.learner.weights));
+        let weights = net::cast(&net::pieces(&run.learner.player.weights, Which::Player));
         let (decisions, bidding) = self_play(&io, &weights, HANDS, &mut rng);
-        let (gradient, stats) = run.learner.gradient(&io, &decisions, run.bonus());
-        run.learner.update(gradient, run.rate());
+        let (gradients, stats) = run.learner.gradients(&io, &decisions, run.bonus());
+        run.learner.update(gradients, run.rate(), run.helper_alone());
         run.hands += HANDS as f64;
         run.minutes += clock.elapsed().as_secs_f64() / 60.0;
         clock = Instant::now();
@@ -141,12 +195,12 @@ pub fn train(args: &[String]) {
 
         if minute.start.elapsed().as_secs() >= 60 {
             run.save();
-            log(format!("[train] {:.0} min, step {}, {minute}", run.minutes, run.learner.step));
+            log(format!("[train] {:.0} min, step {}, {minute}", run.minutes, run.learner.player.step));
             minute = Window::new();
         }
-        if run.minutes >= test_at {
+        if run.minutes >= test_at && !run.helper_alone() {
             let speed = half_hour.speed();
-            let name = format!("s{:07}", run.learner.step);
+            let name = format!("s{:07}", run.learner.player.step);
             net::save(&snapshot(&run.dir, &name), &[("average", &run.learner.average)]);
             let last = pool.last_test();
             let report = pool.test(&io, &run.dir, &name, run.minutes);
@@ -205,6 +259,7 @@ impl Window {
     fn add(&mut self, b: &Bidding, s: &StepStats) {
         self.bidding.add(b);
         self.stats.value_loss += s.value_loss;
+        self.stats.helper_loss += s.helper_loss;
         self.stats.bid_entropy += s.bid_entropy;
         self.stats.card_entropy += s.card_entropy;
         self.steps += 1.0;
@@ -221,9 +276,10 @@ impl std::fmt::Display for Window {
         let mean = |x: f64| x / self.steps.max(1.0);
         write!(
             f,
-            "{:.1}M hands/hour, value loss {:.4}, entropy {:.3} bids {:.3} cards, {}, {:.0} °C",
+            "{:.1}M hands/hour, value loss {:.4} (helper {:.4}), entropy {:.3} bids {:.3} cards, {}, {:.0} °C",
             self.speed() / 1e6,
             mean(self.stats.value_loss),
+            mean(self.stats.helper_loss),
             mean(self.stats.bid_entropy),
             mean(self.stats.card_entropy),
             self.bidding,
