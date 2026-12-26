@@ -1,0 +1,25 @@
+
+
+* Feature ideas
+    - Change how the model is rewarded so that it includes the game score
+        * Right now each hand's points determine the model's reward, and
+            the model never sees the score. So it plays the same way at
+            6-9 as it does at 0-0.
+        * We looked into this on 12/26/2026 and set it aside for now. We
+            estimated it could win about 1 more game in 100.
+        * What looked best was rewarding each hand by how much it changed
+            the team's chance of winning the game. A fixed reward for
+            winning the game looked much worse: 3-4 points would only
+            win about 0.3 more games in 100, and 6 or more points would
+            make the bot weaker than it is now.
+    - Never allow the bot to go alone when its team is 1 or 2 points away
+        from winning
+        * The extra points for going alone are worth nothing there. At 8
+            points, taking all 5 tricks with a partner already wins the
+            game, and at 9 points, so does taking 3.
+        * This wouldn't need any training, just a rule on top of the
+            model. We estimated it would win about 0.3 more games in 100.
+        * The rule shouldn't start any earlier than 8 points. At 7, going
+            alone can win the game but a partner hand can't, and we
+            estimated the same rule would lose about 0.4 games in 100.
+
