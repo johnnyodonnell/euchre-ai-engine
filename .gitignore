@@ -3,3 +3,6 @@ dist
 *.tsbuildinfo
 .DS_Store
 .playwright-mcp
+reports
+research_notes
+training/target

@@ -1,0 +1,74 @@
+# Training the Euchre bot
+
+One neural network learns Euchre by playing itself, on an ASUS Ascent GX10
+(`asus-nvidia`). All of it is Rust. The app plays the network in the browser.
+
+- `euchre_core/` has the rules (a port of `src/engine/game.ts`), what the
+  network sees, and two simple bots: random and the yardstick. It has no dependencies and builds anywhere.
+- `euchre_train/` is the `euchre` program: the network, learning, Elo tests,
+  matches and the export for the browser. It runs on the GPU through
+  [tch](https://github.com/LaurentMazare/tch-rs), which calls libtorch.
+
+## How it learns
+
+- Each step plays 8,192 new hands, with the network in all four seats, and
+  learns from them once.
+- Moves that led to more points than the network expected become more likely
+  (REINFORCE with a learned baseline). A small bonus for varied choices, which
+  fades over the first 250 million hands, keeps it exploring.
+- The network has 741 yes/no inputs (listed in `encode.rs`), 4 residual blocks,
+  512 wide, and 33 moves. It never sees another player's cards.
+- Copies saved for testing use a running average of the weights.
+
+## How it's measured
+
+At 5, 10, 15 and 30 minutes, then every 30 minutes, a saved copy plays 20,000
+games each against the top 2 copies, 3 older ones and the random bot. All
+ratings are then refitted, with random at 0 Elo (`pool.json`).
+
+The first time the best Elo gains less than 5 in 6 hours, the learning rate
+drops from 0.001 to 0.0001. The second time, the run ends. It also ends at 2
+hours if it looks broken.
+
+At the very end, the best copy plays the yardstick, a rule-based bot that plays
+like a solid casual player. It's a rewrite of the one in
+[Euchre Lab](https://github.com/Meskupie/euchre-lab) (MIT License, Copyright (c)
+2026 Michael Skupien).
+
+## Setting up asus-nvidia
+
+Everything goes in `~/Workspace/euchre-ai-engine/` (see `box_env.sh`). You need
+Rust and [uv](https://docs.astral.sh/uv/).
+
+libtorch for Arm with CUDA only comes inside PyTorch's Python package, so unpack
+it from there. No Python runs. tch 0.26 needs exactly libtorch 2.13:
+
+```
+cd ~/Workspace/euchre-ai-engine
+uv venv --python 3.12 libtorch
+uv pip install --python libtorch/bin/python "torch==2.13.0+cu130" \
+  --index-url https://download.pytorch.org/whl/cu130
+```
+
+## Commands
+
+From this folder on your own computer:
+
+```
+./sync_to_box.sh                                  # copy the code over
+./box.sh cargo build --release -p euchre_train    # build it there
+```
+
+Then on asus-nvidia, in `repo/training`, after `source ./box_env.sh`:
+
+```
+R=$EUCHRE_HOME/runs/run1
+./target/release/euchre train --run $R            # start a run, or carry on
+./target/release/euchre match A B --games 20000   # random, yardstick, or a saved copy
+./target/release/euchre export $R/snapshots/NAME.safetensors current.onnx
+```
+
+A run saves everything it needs about once a minute, so it carries on after a
+crash or a restart. Long runs go through a systemd user service that starts a
+copy of the program kept in the run's folder, so building new code can't disturb
+them.

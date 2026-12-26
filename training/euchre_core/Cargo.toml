@@ -1,0 +1,5 @@
+[package]
+name = "euchre_core"
+version = "0.1.0"
+edition = "2021"
+description = "Euchre rules, the network's inputs and simple bots. No outside packages."
