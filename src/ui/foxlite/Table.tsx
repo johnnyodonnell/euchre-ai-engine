@@ -21,10 +21,14 @@ export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame
   const pick = (card: CardType) =>
     onAct(state.phase === "discard" ? { type: "discard", card } : { type: "play", card });
 
-  // Bid pills show only while bidding: once trump is made, the trump box says
-  // who made it.
+  // Bid pills show while bidding. Once trump is made, the trump box says who
+  // made it, so only the passes stay up, until the dealer has discarded.
   const bidding = state.phase === "bid1" || state.phase === "bid2";
-  const bidOf = (seat: number) => (bidding ? state.bids[seat] : null);
+  const bidOf = (seat: number) => {
+    const bid = state.bids[seat];
+    const passed = state.phase === "discard" && bid?.kind === "pass";
+    return bidding || passed ? bid : null;
+  };
 
   const bot = (seat: number, side: "top" | "left" | "right") => (
     <BotSeat

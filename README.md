@@ -88,8 +88,9 @@ import Table from "./ui/foxlite/Table";   // current: fox-lite's light look
   below; each bot's name is on the far side of its cards from the table. The
   red dealer button sits in the table box, on the dealer's card slot. The turned-up card, then
   trump and who called it, sits top left; each team's tricks and points sit
-  top right. Bid pills show only while bidding. Results appear in a banner over
-  the page. It's kept short, to fit more screens.
+  top right. Bid pills show only while bidding, except that the passes stay up
+  while you discard as the dealer. Results appear in a banner over the page.
+  It's kept short, to fit more screens.
 - **poker** (`src/ui/poker`) uses the 6-max poker app's table: a dark room, an
   oval green felt, name plates with tabs for each seat's bid, and the result
   written on the felt. It's a fixed-size stage that scales to fit the window.
