@@ -4,7 +4,8 @@ One neural network learns Euchre by playing itself, on an ASUS Ascent GX10
 (`asus-nvidia`). All of it is Rust. The app plays the network in the browser.
 
 - `euchre_core/` has the rules (a port of `src/engine/game.ts`), what the
-  network sees, and two simple bots: random and the yardstick. It has no dependencies and builds anywhere.
+  network sees, and two simple bots: random and the yardstick. It has no
+  dependencies and builds anywhere.
 - `euchre_train/` is the `euchre` program: the network, learning, Elo tests,
   matches and the export for the browser. It runs on the GPU through
   [tch](https://github.com/LaurentMazare/tch-rs), which calls libtorch.
@@ -37,6 +38,18 @@ At the very end, the best copy plays the yardstick, a rule-based bot that plays
 like a solid casual player. It's a rewrite of the one in
 [Euchre Lab](https://github.com/Meskupie/euchre-lab) (MIT License, Copyright (c)
 2026 Michael Skupien).
+
+## The runs so far
+
+| Run | What it did | Training time | Best copy | Elo |
+| --- | --- | --- | --- | --- |
+| `run1` | learned from scratch | 15 hours | `s0244024` | 972 |
+| `run2` | carried on from there with a helper | 12 hours | `s0372908` | 974 |
+
+The app uses `s0244024`, which had played 2 billion hands. We'd have kept the
+helper's version for a gain of 5 Elo or more. In 400,000 games between the two,
+it won 50.3%, and both do equally well against the yardstick. The
+[main README](../README.md#how-strong-are-the-bots) has the full results.
 
 ## Setting up asus-nvidia
 
@@ -71,6 +84,8 @@ R=$EUCHRE_HOME/runs/run1
 ./target/release/euchre match A B --games 20000   # random, yardstick, or a saved copy
 ./target/release/euchre export $R/snapshots/NAME.safetensors current.onnx
 ```
+
+To use an exported network in the app, copy it to `public/models/current.onnx`.
 
 A run saves everything it needs about once a minute, so it carries on after a
 crash or a restart. Long runs go through a systemd user service that starts a
