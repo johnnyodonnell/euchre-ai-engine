@@ -9,16 +9,15 @@ import {
 } from "../engine/game";
 import type { Action, GameState } from "../engine/game";
 // The bots' engine. Swap this one import to plug in a different engine.
-import { bestMove } from "../engine/random";
+import { bestMove } from "../engine/neural";
 
 const BOT_PHASES = new Set(["bid1", "bid2", "discard", "play"]);
 
 // Run the bots until the human is to act, a trick is finished (it waits for a
 // click), or the hand is over. While you sit out (your partner went alone) the
 // tricks aren't held for a click: the hand plays straight through to its
-// result. No artificial delay: each move is awaited only
-// so an async engine can replace the random one. The step cap is a
-// runaway-loop backstop.
+// result. No artificial delay: each move is awaited only because the network
+// runs asynchronously. The step cap is a runaway-loop backstop.
 async function advance(start: GameState): Promise<GameState> {
   let s = start;
   for (let step = 0; step < 1000; step++) {
@@ -37,6 +36,7 @@ async function advance(start: GameState): Promise<GameState> {
 export function useGame(): {
   state: GameState;
   busy: boolean;
+  failed: boolean; // the bots can't play (the network didn't load)
   act: (action: Action) => void;
   collect: () => void;
   next: () => void;
@@ -44,6 +44,7 @@ export function useGame(): {
 } {
   const [state, setState] = useState<GameState>(createGame);
   const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
   const stateRef = useRef(state);
   // Bumped by every run: a run that finishes after it was superseded is dropped.
   const generation = useRef(0);
@@ -58,10 +59,15 @@ export function useGame(): {
       const my = ++generation.current;
       set(start);
       setBusy(true);
-      const end = await advance(start);
-      if (generation.current !== my) return;
-      set(end);
-      setBusy(false);
+      try {
+        const end = await advance(start);
+        if (generation.current !== my) return;
+        set(end);
+        setBusy(false);
+      } catch (error) {
+        console.error(error);
+        if (generation.current === my) setFailed(true);
+      }
     },
     [set],
   );
@@ -96,5 +102,5 @@ export function useGame(): {
     void run(createGame());
   }, [run]);
 
-  return { state, busy, act, collect, next, newGame };
+  return { state, busy, failed, act, collect, next, newGame };
 }

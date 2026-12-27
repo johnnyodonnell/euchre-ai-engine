@@ -90,6 +90,12 @@ export interface Play {
   card: Card;
 }
 
+// A finished trick. Its first play is the lead.
+export interface Trick {
+  plays: Play[];
+  winner: number;
+}
+
 export interface HandResult {
   makers: Team;
   makerSeat: number;
@@ -116,6 +122,8 @@ export interface GameState {
   trickWinner: number | null; // set while phase is 'trick-done'
   tricksWon: [number, number]; // by team, this hand
   tricksPlayed: number;
+  tricks: Trick[]; // finished tricks this hand, for the bots to count cards
+  discard: Card | null; // what the dealer threw; only the dealer may look
   score: [number, number]; // by team, this game
   result: HandResult | null; // the last scored hand
 }
@@ -221,6 +229,8 @@ function deal(dealer: number, score: [number, number], handNumber: number): Game
     trickWinner: null,
     tricksWon: [0, 0],
     tricksPlayed: 0,
+    tricks: [],
+    discard: null,
     score,
     result: null,
   };
@@ -354,7 +364,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     case "discard": {
       const hands = state.hands.slice();
       hands[seat] = hands[seat].filter((c) => c.id !== action.card.id);
-      return startPlay({ ...state, hands });
+      return startPlay({ ...state, hands, discard: action.card });
     }
 
     case "play": {
@@ -381,6 +391,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         leader: best.seat,
         tricksWon,
         tricksPlayed: state.tricksPlayed + 1,
+        tricks: [...state.tricks, { plays: trick, winner: best.seat }],
         phase: "trick-done",
         toAct: -1,
       };

@@ -1,18 +1,77 @@
 # Euchre — AI Engine
 
 Four-player partnership **Euchre** in the browser (React 19 + TypeScript 7 +
-Vite 8) with a swappable AI engine. You sit at the bottom with a bot partner
-across from you, against two bots, Ada (left) and Boyd (right).
+Vite 8). You sit at the bottom with a bot partner across from you, against two
+bots, Ada (left) and Boyd (right).
 
-The v1 AI engine is **random**: every bot makes a random legal move. The engine
-module exposes a single `bestMove(state)` function, so a trained engine can
-replace it later without touching the UI. This is the same pattern as the
+All three bots are the same neural network, which learned Euchre by playing
+itself (see [training/](training/README.md)). It runs in the browser, in about a
+millisecond a move, and each bot sees only what a player in its seat could.
+
+The app gets every bot move from one function, `bestMove(state)`, so another
+engine can take over without touching the UI. This is the same pattern as the
 sibling `fox-lite-ai-engine`, `chess-ai-engine` and the poker repos.
 
 The bots play instantly. A finished trick stays on the table, the winner
 highlighted, until you click anywhere, except while you sit out (your partner
 went alone), when the hand plays straight through to its result. The bots'
 cards are always face down.
+
+## How strong are the bots?
+
+We measure them against a "yardstick", a rule-based bot that plays like a solid
+casual player. Games are to 10, and each deal is played twice with the teams
+swapped.
+
+| Team | Wins in 100 games against two yardsticks |
+| --- | --- |
+| Random legal moves | 0.04 |
+| The best bot we made from rules and a table of bids | 69.0 |
+| The same bot, testing each card on 100 guesses at the hidden cards | 75.1 |
+| **The network in this app** | **76.8** |
+| A cheat that sees everyone's cards during play | 86.3 |
+
+The margin of error is about 0.3, or 0.7 for the bot that guesses. Random and
+the yardstick are in `training/euchre_core`; the other three comparison bots
+were throwaway programs and aren't in this repo.
+
+In the app, you're one of the four players:
+
+- With a yardstick as its partner, the network wins 66.4 in 100 against two
+  yardsticks.
+- With a yardstick in your seat and the network in the other three, your team
+  wins 36.5 in 100. With random moves from your seat instead, it wins 4.4.
+
+The network trained for 15 hours. Its Elo comes from matches between saved
+copies, with random play at 0:
+
+| Training time | Elo | Wins in 100 games against the yardstick |
+| --- | --- | --- |
+| 5 minutes | 835 | 62.0 |
+| 10 minutes | 925 | 75.7 |
+| 15 minutes | 933 | 76.2 |
+| 1 hour | 955 | 76.7 |
+| 5 hours | 969 | 76.9 |
+| 14.5 hours (in the app) | 972 | 76.8 |
+
+What we learned along the way:
+
+- After the first hour, the copies kept getting better at beating each other but
+  not at beating the yardstick.
+- Beating random play says little. Any decent bot wins about 99.9 of those games
+  in 100, so the Elo tests rely on matches against older copies.
+- Luck limits every bot. Even the cheat loses 14 games in 100.
+- Good Euchre means going alone a lot. In training, the network does it on 23%
+  of hands and makes 80% of its calls. It lets about 1 hand in 10,000 be thrown
+  in.
+- A second network that saw all four hands helped with 12 more hours of
+  training. That added only 2 Elo, so the app uses the copy from before.
+- The bots don't look at the score, so they play the same at 9–9 as at 0–0.
+  `notes.txt` has ideas for changing that.
+
+The yardstick is a rewrite of the rule-based bot in
+[Euchre Lab](https://github.com/Meskupie/euchre-lab) (MIT License, Copyright (c)
+2026 Michael Skupien).
 
 ## Two table UIs
 
@@ -76,18 +135,23 @@ production build in `dist/`. Desktop browsers only.
 ## Project layout
 
 ```
+public/models/
+  current.onnx          the bots' network (10 MB), written by the trainer
 src/
   main.tsx              entry — mounts <App>
-  App.tsx               the game hook -> <Table>
+  App.tsx               the game hook -> <Table>, and <LoadError> if needed
   engine/
     game.ts             pure Euchre rules — no React, no side effects
-    random.ts           the AI — bestMove(state) returns a random legal move
+    neural.ts           the AI — bestMove(state) returns the network's move
+    encode.ts           what the network sees and how its moves are numbered
+    random.ts           the first AI — a random legal move
   hooks/
     useGame.ts          holds the state; runs the bots to your next decision
   ui/
     shared/
       types.ts          TableProps, the contract both tables implement
       labels.ts         bid labels, result lines, playable cards, suit symbols
+      LoadError.tsx     the message shown when the network can't load
     foxlite/            the fox-lite table (default)
       Table             the page and its three-by-three grid
       app.css           every style: theme, cards, pills, table box, banner
@@ -104,6 +168,7 @@ src/
       layout.ts         stage size and every seat/trick/dealer position
       Felt, Seat, Hand, Center, SidePanels, ActionDock, HandResult,
       Card, DealerButton
+training/               the trainer, all in Rust (see its README)
 ```
 
 ## The engine contract
@@ -112,8 +177,8 @@ src/
 different engine, change that one line:
 
 ```ts
-import { bestMove } from "../engine/random";   // current
-// import { bestMove } from "../engine/<other>";
+import { bestMove } from "../engine/neural";     // current: the network
+// import { bestMove } from "../engine/random";  // random legal moves
 ```
 
 ```ts
@@ -124,8 +189,14 @@ bestMove(state)   // state: GameState (see engine/game.ts)
 Actions are `{ type: "pass" }`, `{ type: "order-up", alone }`,
 `{ type: "call", suit, alone }`, `{ type: "discard", card }` and
 `{ type: "play", card }`. `legalActions(state)` returns exactly what the player
-to act may do. The hook `await`s each move, so an async engine (a network in the
-browser, a remote service) works too.
+to act may do. The hook `await`s each move, because the network runs
+asynchronously. A remote service would work too.
+
+If the network can't load, a message with a **Try again** button appears over
+the table. The bots never fall back to random moves.
+
+`encode.ts` has to match `training/euchre_core/src/encode.rs` exactly. If you
+change what the network sees, change both and train a new network.
 
 The random bot bids in stages, so making trump isn't weighted by how many ways
 there are to make it: a coin flip between passing and making trump, then a

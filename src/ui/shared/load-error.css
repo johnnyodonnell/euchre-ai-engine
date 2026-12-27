@@ -1,0 +1,37 @@
+.load-error {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 45%);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.load-error__box {
+  padding: 1.5rem 2rem;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #18181b;
+  text-align: center;
+}
+
+.load-error__box h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.load-error__box p {
+  margin: 0 0 1rem;
+}
+
+.load-error__box button {
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: #18181b;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
