@@ -14,11 +14,24 @@
             make the bot weaker than it is now.
     - Never allow the bot to go alone when its team is 1 or 2 points away
         from winning
-        * The extra points for going alone are worth nothing there. At 8
-            points, taking all 5 tricks with a partner already wins the
-            game, and at 9 points, so does taking 3.
-        * This wouldn't need any training, just a rule on top of the
-            model. We estimated it would win about 0.3 more games in 100.
+        * We tested this on 12/27/2026 and decided not to add it, because
+            going alone can be the better choice, even at 8 points.
+        * The strongest case we found: the bot's team has 8 points and
+            the other team has 9. The bot holds the jack of clubs, and
+            the ace and king of both spades and hearts. Its partner
+            deals and turns up the jack of spades. If the bot orders it
+            up and goes alone, that jack is out of play, and the bot wins
+            the game 95 times in 100. With its partner, it's 87.
+        * With the partner in, they pick up that jack. If it's their
+            only trump, it has to beat the bot's own card when the bot
+            leads trump, and then the partner has to lead.
+        * Cases like this are rare, so the rule still won about 0.3 more
+            games in 100 overall. The extra points for going alone are
+            worth nothing there: at 8 points, taking all 5 tricks with a
+            partner already wins the game, and at 9 points, so does
+            taking 3.
+        * At 9 points, going alone was almost never better, but a rule
+            for 9 points only would win less than 0.1 more games in 100.
         * The rule shouldn't start any earlier than 8 points. At 7, going
             alone can win the game but a partner hand can't, and we
             estimated the same rule would lose about 0.4 games in 100.
