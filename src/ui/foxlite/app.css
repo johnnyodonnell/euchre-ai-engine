@@ -549,26 +549,3 @@ body {
 .banner__table tr:last-child th {
   border-bottom: none;
 }
-
-/* Show cards toggle, pinned to the window's top-left. */
-.show-cards {
-  position: fixed;
-  left: 14px;
-  top: 14px;
-  z-index: 5;
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 0.3rem 0.8rem;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.show-cards--on {
-  color: var(--text);
-  background: var(--highlight);
-  border-color: var(--highlight-line);
-}

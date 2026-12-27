@@ -10,13 +10,12 @@ interface SeatProps {
   bid: Bid | null;
   isDealer: boolean;
   sittingOut: boolean;
-  // A bot's cards (face down unless Show cards is on). Empty for the human,
-  // whose hand is drawn by <Hand>.
+  // A bot's cards, drawn face down. Empty for the human, whose hand is drawn by
+  // <Hand>.
   cards: CardType[];
-  faceUp: boolean;
 }
 
-export default function Seat({ seat, bid, isDealer, sittingOut, cards, faceUp }: SeatProps) {
+export default function Seat({ seat, bid, isDealer, sittingOut, cards }: SeatProps) {
   const label = bidLabel(bid, isDealer, sittingOut);
   const classes = ["seat", seat === 0 ? "is-human" : "", sittingOut ? "sitting-out" : ""]
     .filter(Boolean)
@@ -26,7 +25,7 @@ export default function Seat({ seat, bid, isDealer, sittingOut, cards, faceUp }:
       {cards.length > 0 && !sittingOut && (
         <div className="seat-cards">
           {cards.map((card) => (
-            <Card key={card.id} card={card} faceDown={!faceUp} size="sm" />
+            <Card key={card.id} card={card} faceDown size="sm" />
           ))}
         </div>
       )}

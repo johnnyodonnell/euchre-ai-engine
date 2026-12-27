@@ -13,7 +13,6 @@ import DealerButton from "./DealerButton";
 import { ScorePanel, TrumpPanel } from "./SidePanels";
 import ActionDock from "./ActionDock";
 import HandResult from "./HandResult";
-import ShowCards from "./ShowCards";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "./layout";
 import "./Table.css";
 
@@ -31,16 +30,7 @@ function useStageScale(): number {
 }
 
 // The poker apps' felt table: a fixed-size stage scaled to fit the window.
-export default function Table({
-  state,
-  busy,
-  onAct,
-  onCollect,
-  onNext,
-  onNewGame,
-  faceUp,
-  onToggleFaceUp,
-}: TableProps) {
+export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame }: TableProps) {
   const scale = useStageScale();
 
   const playable = playableIds(state, busy);
@@ -52,8 +42,6 @@ export default function Table({
   return (
     // A finished trick stays on the table until you click anywhere.
     <div className={`viewport ${state.phase === "trick-done" ? "waiting-click" : ""}`} onClick={onCollect}>
-      <ShowCards enabled={faceUp} onToggle={onToggleFaceUp} />
-
       <div
         className="stage"
         style={{ width: STAGE_WIDTH, height: STAGE_HEIGHT, transform: `scale(${scale})` }}
@@ -79,7 +67,6 @@ export default function Table({
             isDealer={seat === state.dealer}
             sittingOut={seat === state.sittingOut}
             cards={seat === HUMAN ? [] : state.hands[seat]}
-            faceUp={faceUp}
           />
         ))}
 

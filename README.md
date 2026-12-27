@@ -11,8 +11,8 @@ sibling `fox-lite-ai-engine`, `chess-ai-engine` and the poker repos.
 
 The bots play instantly. A finished trick stays on the table, the winner
 highlighted, until you click anywhere, except while you sit out (your partner
-went alone), when the hand plays straight through to its result. **Show cards** (top left, remembered)
-turns the bots' cards face up.
+went alone), when the hand plays straight through to its result. The bots'
+cards are always face down.
 
 ## Two table UIs
 
@@ -78,7 +78,7 @@ production build in `dist/`. Desktop browsers only.
 ```
 src/
   main.tsx              entry — mounts <App>
-  App.tsx               the game hook + the Show cards setting -> <Table>
+  App.tsx               the game hook -> <Table>
   engine/
     game.ts             pure Euchre rules — no React, no side effects
     random.ts           the AI — bestMove(state) returns a random legal move
@@ -103,7 +103,7 @@ src/
       page.css          reset, dark room, fonts
       layout.ts         stage size and every seat/trick/dealer position
       Felt, Seat, Hand, Center, SidePanels, ActionDock, HandResult,
-      Card, DealerButton, ShowCards
+      Card, DealerButton
 ```
 
 ## The engine contract

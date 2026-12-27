@@ -14,16 +14,7 @@ import "./app.css";
 
 // The fox-lite style table: fox-lite-ai-engine's light look, laid out for four
 // seats on a three-by-three grid.
-export default function Table({
-  state,
-  busy,
-  onAct,
-  onCollect,
-  onNext,
-  onNewGame,
-  faceUp,
-  onToggleFaceUp,
-}: TableProps) {
+export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame }: TableProps) {
   const playable = playableIds(state, busy);
   // Your turn to bid, discard or play.
   const yourTurn = !busy && state.toAct === HUMAN;
@@ -42,7 +33,6 @@ export default function Table({
       bid={bidOf(seat)}
       isDealer={state.dealer === seat}
       sittingOut={state.sittingOut === seat}
-      faceUp={faceUp}
       side={side}
     />
   );
@@ -51,16 +41,6 @@ export default function Table({
   return (
     // A finished trick stays on the table until you click anywhere.
     <main className={waiting ? "page page--waiting-click" : "page"} onClick={onCollect}>
-      <button
-        className={faceUp ? "show-cards show-cards--on" : "show-cards"}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleFaceUp();
-        }}
-      >
-        Show cards
-      </button>
-
       <div className="layout">
         <div className="area-trump">
           <TrumpBox state={state} />

@@ -12,7 +12,4 @@ export interface TableProps {
   // Deal the next hand after a result.
   onNext: () => void;
   onNewGame: () => void;
-  // Show the bots' cards face up, and the toggle for it.
-  faceUp: boolean;
-  onToggleFaceUp: () => void;
 }
