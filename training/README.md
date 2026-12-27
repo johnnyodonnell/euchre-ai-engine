@@ -87,7 +87,29 @@ R=$EUCHRE_HOME/runs/run1
 
 To use an exported network in the app, copy it to `public/models/current.onnx`.
 
+`match` also takes `--partner P`, which seats P across from A instead of a
+second A, and `--seed N` for different deals.
+
+## Long runs
+
 A run saves everything it needs about once a minute, so it carries on after a
-crash or a restart. Long runs go through a systemd user service that starts a
-copy of the program kept in the run's folder, so building new code can't disturb
-them.
+crash or a restart. Long runs go through a systemd user service on asus-nvidia,
+`euchre-train`. It starts a copy of the program kept in the run's folder, so
+building new code can't disturb them.
+
+To start another one, from `~/Workspace/euchre-ai-engine`:
+
+```
+mkdir runs/run3
+cp repo/training/target/release/euchre runs/run3/
+nano ~/.config/systemd/user/euchre-train.service  # set the run's folder, --from and log
+systemctl --user daemon-reload
+systemctl --user enable --now euchre-train
+```
+
+When it has finished, run `systemctl --user disable euchre-train` so it doesn't
+start at the next boot.
+
+The logs are in `logs/`, with times in UTC. Every test refits all the ratings,
+so the Elo in an old log line doesn't compare with a newer one. Compare copies
+in the run's `pool.json` instead.

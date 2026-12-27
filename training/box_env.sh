@@ -7,6 +7,7 @@
 #   runs/            training runs
 #   logs/            their logs
 #   tmp/             scratch space (TMPDIR)
+#   checks/          one-off check programs, with their own README (not in the repo)
 
 export EUCHRE_HOME="$HOME/Workspace/euchre-ai-engine"
 export TMPDIR="$EUCHRE_HOME/tmp"
