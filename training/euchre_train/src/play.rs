@@ -1,8 +1,10 @@
 //! Playing thousands of hands at once: self-play for learning, and matches.
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use euchre_core::bots::{random_move, yardstick_move};
+use euchre_core::cards::cards;
 use euchre_core::encode::{encode, encode_hidden, PACKED};
 use euchre_core::hand::*;
 use euchre_core::rng::Rng;
@@ -21,6 +23,10 @@ pub struct Decisions {
     pub moves: Vec<u8>,
     /// The points the player's team went on to get, divided by 4.
     pub results: Vec<f32>,
+    /// With search: whether it tried every legal card here, and the points each
+    /// move would have made for the player's team, 33 a decision.
+    pub searched: Vec<bool>,
+    pub tried: Vec<i8>,
 }
 
 /// How the bidding went.
@@ -62,12 +68,15 @@ impl std::fmt::Display for Bidding {
 }
 
 /// Play `n` new hands with the network in every seat, drawing each move from
-/// its probabilities.
-pub fn self_play(io: &Io, weights: &[Tensor], n: usize, rng: &mut Rng) -> (Decisions, Bidding) {
+/// its probabilities. With `search`, also try every legal card in tricks 2 to 4
+/// (see `try_cards`).
+pub fn self_play(io: &Io, weights: &[Tensor], n: usize, search: bool, rng: &mut Rng) -> (Decisions, Bidding) {
     let mut hands: Vec<Hand> = (0..n).map(|_| { let d = rng.below(4) as u8; Hand::deal(rng, d) }).collect();
     let mut d = Decisions::default();
     let mut who: Vec<(u32, u8)> = Vec::new();
     let mut live: Vec<u32> = (0..n as u32).collect();
+    let mut favourites: Vec<u8> = Vec::new();
+    let mut spots: Vec<Spot> = Vec::new();
     loop {
         let from = who.len();
         live.retain(|&i| {
@@ -76,22 +85,116 @@ pub fn self_play(io: &Io, weights: &[Tensor], n: usize, rng: &mut Rng) -> (Decis
             d.packed.extend(encode(h));
             d.hidden.extend(encode_hidden(h));
             d.legal.push(legal as i64);
+            if search && h.phase == Phase::Play && h.tricks_played > 0 {
+                spots.push(Spot { row: who.len(), table: i as usize, hand: h.clone() });
+            }
             who.push((i, h.to_act));
             true
         });
         if live.is_empty() {
             break;
         }
-        let moves = io.choose(weights, &d.packed[from * PACKED..], &d.legal[from..], false);
+        let (moves, best) = io.draw(weights, &d.packed[from * PACKED..], &d.legal[from..]);
         for (&i, &mv) in live.iter().zip(&moves) {
             hands[i as usize].apply(mv);
         }
         d.moves.extend(moves);
+        favourites.extend(best);
     }
     d.results = who.iter().map(|&(i, seat)| hands[i as usize].points_for(seat) as f32 / 4.0).collect();
+    if search {
+        try_cards(io, weights, &spots, &favourites, &hands, &mut d);
+    }
     let mut bidding = Bidding::default();
     hands.iter().for_each(|h| bidding.count(h));
     (d, bidding)
+}
+
+/// A decision where the search tries every legal card.
+struct Spot {
+    /// Its place in `Decisions`, and which hand it's from.
+    row: usize,
+    table: usize,
+    /// The hand before the move.
+    hand: Hand,
+}
+
+/// Find the points that every legal card makes in these decisions, on the real
+/// deal, with everyone playing their favourite cards after it. Nobody sees more
+/// than their own cards.
+///
+/// The card that was played needs no trying. After it, nobody has a choice until
+/// the hand's next decision, so it makes what the favourite makes there, or what
+/// the hand made if there is none. (In trick 5 everyone has one card left.)
+fn try_cards(io: &Io, weights: &[Tensor], spots: &[Spot], favourites: &[u8], hands: &[Hand], d: &mut Decisions) {
+    let others = |s: &Spot| (d.legal[s.row] & !(1 << d.moves[s.row])) as u32;
+    let mut tries: Vec<Hand> = Vec::new();
+    for s in spots {
+        for mv in cards(others(s)) {
+            tries.push(s.hand.clone());
+            tries.last_mut().unwrap().apply(mv);
+        }
+    }
+    play_out(io, weights, &mut tries);
+
+    d.searched = vec![false; d.moves.len()];
+    d.tried = vec![0; d.moves.len() * MOVES];
+    // Points for seats 0 and 2 if everyone plays favourites from here on.
+    let mut from_here: Vec<i8> = hands.iter().map(|h| h.points).collect();
+    let mut tries = tries.iter().rev();
+    for s in spots.iter().rev() {
+        let mut points = [0; MOVES];
+        let mut left = others(s);
+        while left != 0 {
+            let mv = left.ilog2();
+            left ^= 1 << mv;
+            points[mv as usize] = tries.next().unwrap().points;
+        }
+        points[d.moves[s.row] as usize] = from_here[s.table];
+        from_here[s.table] = points[favourites[s.row] as usize];
+        d.searched[s.row] = true;
+        let sign = if s.hand.to_act & 1 == 0 { 1 } else { -1 };
+        d.tried[s.row * MOVES..][..MOVES].copy_from_slice(&points.map(|p| sign * p));
+    }
+}
+
+/// Threads that play hands out, and how many positions each sends the GPU at once.
+/// These kept it busiest.
+const THREADS: usize = 2;
+const BATCH: usize = 12_288;
+
+/// Play these hands to their end, everyone making their favourite moves.
+fn play_out(io: &Io, weights: &[Tensor], hands: &mut [Hand]) {
+    let todo = Mutex::new(hands.iter_mut());
+    std::thread::scope(|scope| {
+        for _ in 0..THREADS {
+            let todo = &todo;
+            let (io, weights) = (io.share(), weights.iter().map(Tensor::shallow_clone).collect::<Vec<_>>());
+            scope.spawn(move || {
+                let mut live: Vec<&mut Hand> = Vec::new();
+                loop {
+                    // New hands take the place of finished ones.
+                    live.extend(todo.lock().unwrap().by_ref().take(BATCH - live.len()));
+                    if live.is_empty() {
+                        return;
+                    }
+                    let (mut packed, mut legals) = (Vec::new(), Vec::new());
+                    live.retain_mut(|h| {
+                        let Some(legal) = next_choice(h) else { return false };
+                        packed.extend(encode(h));
+                        legals.push(legal as i64);
+                        true
+                    });
+                    if live.is_empty() {
+                        continue;
+                    }
+                    for (h, mv) in live.iter_mut().zip(io.choose(&weights, &packed, &legals, true)) {
+                        h.apply(mv);
+                    }
+                }
+            });
+        }
+    });
 }
 
 /// Make forced moves until there's a choice. None once the hand is over.

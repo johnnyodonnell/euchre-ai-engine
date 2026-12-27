@@ -188,19 +188,42 @@ impl Io {
     /// favourite if `greedy`.
     pub fn choose(&self, w: &[Tensor], packed: &[u8], legal: &[i64], greedy: bool) -> Vec<u8> {
         no_grad(|| {
-            let n = legal.len() as i64;
-            let x = Tensor::from_slice(packed).view([n, PACKED as i64]).to_device(self.device);
-            let mut scores = forward_play(w, &self.unpack(&x));
-            if !greedy {
-                // The largest of score + Gumbel noise is a draw from the softmax.
-                let mut u = Tensor::rand([n, MOVES as i64], (Kind::Float, self.device));
-                let _ = scores.g_sub_(&u.clamp_(1e-9, 1.0 - 1e-7).log_().neg_().log_());
-            }
-            let legal = Tensor::from_slice(legal).to_device(self.device);
-            let best = self.hide_illegal(&scores, &legal).argmax(1, false).to_kind(Kind::Uint8);
-            Vec::<u8>::try_from(best.to_device(Device::Cpu)).expect("moves")
+            let scores = self.scores(w, packed, legal);
+            best(&if greedy { scores } else { with_noise(&scores) })
         })
     }
+
+    /// For each position, a move drawn from the network's probabilities, and its
+    /// favourite.
+    pub fn draw(&self, w: &[Tensor], packed: &[u8], legal: &[i64]) -> (Vec<u8>, Vec<u8>) {
+        no_grad(|| {
+            let scores = self.scores(w, packed, legal);
+            (best(&with_noise(&scores)), best(&scores))
+        })
+    }
+
+    fn scores(&self, w: &[Tensor], packed: &[u8], legal: &[i64]) -> Tensor {
+        let x = Tensor::from_slice(packed).view([-1, PACKED as i64]).to_device(self.device);
+        let legal = Tensor::from_slice(legal).to_device(self.device);
+        self.hide_illegal(&forward_play(w, &self.unpack(&x)), &legal)
+    }
+
+    /// A copy for another thread. It uses the same memory.
+    pub fn share(&self) -> Io {
+        Io { device: self.device, bits: self.bits.shallow_clone(), moves: self.moves.shallow_clone() }
+    }
+}
+
+/// The largest of score + Gumbel noise is a draw from the softmax.
+fn with_noise(scores: &Tensor) -> Tensor {
+    let mut u = scores.rand_like();
+    scores - u.clamp_(1e-9, 1.0 - 1e-7).log_().neg_().log_()
+}
+
+/// The move with the highest score in each row.
+fn best(scores: &Tensor) -> Vec<u8> {
+    let moves = scores.argmax(1, false).to_kind(Kind::Uint8);
+    Vec::<u8>::try_from(moves.to_device(Device::Cpu)).expect("moves")
 }
 
 /// Load one named tensor from a safetensors file.

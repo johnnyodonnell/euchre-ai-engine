@@ -8,6 +8,17 @@
 //! one. The helper sees every hand, so its forecasts are better and the network
 //! learns less from luck. The move was chosen without the hidden cards, so using
 //! them here doesn't bias what it learns.
+//!
+//! With search, decisions in tricks 2 to 4 learn from every legal card, not just
+//! the one played (`try_cards` in play.rs finds the points each one makes):
+//!
+//!   worth = points - bonus * log p(card)
+//!   policy loss = sum over cards(-share * (worth - average worth) * log p(card))
+//!
+//! A card's share is its odds to some power, and the shares add up to 1. The
+//! average is weighted by them too. With a power of 1, this is the gradient above
+//! averaged over all the cards. With 1/2, unlikely cards count more: a card with
+//! 1% odds about a tenth as much as the favourite, instead of a hundredth.
 
 use euchre_core::encode::{HIDDEN, PACKED};
 use euchre_core::hand::PASS;
@@ -110,13 +121,18 @@ impl Learner {
         Learner { average: weights.copy(), player: Trained::new(weights, Which::Player), helper: None }
     }
 
-    pub fn gradients(&mut self, io: &Io, d: &Decisions, bonus: Bonus) -> (Gradients, StepStats) {
+    /// `search` is the power that turns odds into shares, if the search tried every card.
+    pub fn gradients(&mut self, io: &Io, d: &Decisions, bonus: Bonus, search: Option<f64>) -> (Gradients, StepStats) {
         let rows = d.moves.len() as i64;
         let bytes = |b: &[u8], width: usize| Tensor::from_slice(b).view([rows, width as i64]).to_device(io.device);
         let (packed, hidden) = (bytes(&d.packed, PACKED), bytes(&d.hidden, HIDDEN));
         let legal = Tensor::from_slice(&d.legal).to_device(io.device);
         let moves = Tensor::from_slice(&d.moves).to_kind(Kind::Int64).to_device(io.device);
         let results = Tensor::from_slice(&d.results).to_device(io.device);
+        let searched = search.map(|power| {
+            let points = Tensor::from_slice(&d.tried).view([rows, -1]).to_device(io.device);
+            (power, Tensor::from_slice(&d.searched).to_device(io.device), points)
+        });
         // Value loss, helper loss, entropy of bids, entropy of cards, number of bids.
         let mut sums = Tensor::zeros([5], (Kind::Float, io.device));
 
@@ -140,7 +156,12 @@ impl Learner {
                 helper_loss = (forecast - &result).square();
             }
             let value_loss = (value - &result).square();
-            let loss = &value_loss + &helper_loss - (&result - expected) * chosen - bonus * &entropy;
+            let mut gain = (&result - expected) * chosen + &bonus * &entropy;
+            if let Some((power, searched, points)) = &searched {
+                let points = cut(points).to_kind(Kind::Float) / 4.0;
+                gain = every_card(&log_p, &points, &bonus, *power).where_self(&cut(searched), &gain);
+            }
+            let loss = &value_loss + &helper_loss - gain;
             (loss.sum(Kind::Float) / rows as f64).backward();
             no_grad(|| {
                 let bids = &entropy * &is_bid;
@@ -170,4 +191,15 @@ impl Learner {
             let _ = no_grad(|| self.average.lerp_(&self.player.weights, 1.0 - AVERAGE));
         }
     }
+}
+
+/// What a decision learns when the search tried every legal card (see the top of this file).
+fn every_card(log_p: &Tensor, points: &Tensor, bonus: &Tensor, power: f64) -> Tensor {
+    let lead = no_grad(|| {
+        let share = (log_p * power).softmax(1, Kind::Float);
+        let worth = points - bonus.unsqueeze(1) * log_p;
+        let average = (&share * &worth).sum_dim_intlist(1, true, Kind::Float);
+        share * (worth - average)
+    });
+    (lead * log_p).sum_dim_intlist(1, false, Kind::Float)
 }

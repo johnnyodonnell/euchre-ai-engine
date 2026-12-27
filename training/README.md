@@ -24,6 +24,51 @@ One neural network learns Euchre by playing itself, on an ASUS Ascent GX10
   learns less from luck.
 - Copies saved for testing use a running average of the weights.
 
+## Learning with search
+
+With `--search`, the network learns more from each hand. In tricks 2 to 4, the
+trainer tries every legal card on the real deal and plays the hand out, with
+everyone making the network's favourite moves after it. So the network learns
+how all of its cards compare, not just how the one it played turned out.
+Everyone still sees only their own cards, and bids, discards and trick 1 are
+learned as before.
+
+There are two versions:
+
+- `--search a`: a card counts by the odds the network gives it, as in normal
+  training.
+- `--search b`: a card counts by the square root of its odds, so cards that the
+  network thinks unlikely count more.
+
+A hand takes twice as long this way: about 68 million an hour instead of 140
+million. So the bonus for varied choices fades by the clock, over the 1.8 hours
+that 250 million hands took in the first run.
+
+### Why trick 1 is left out
+
+We measured how much the bot in the app gains from searching while it plays. It
+guesses the hidden cards many times, plays each legal card out on every guess
+and picks the best one (IIMC, see `notes.txt`). This is what that adds, in wins
+in 100 games:
+
+| Guesses | Trick 1 | Trick 2 | Trick 3 | Trick 4 |
+| --- | --- | --- | --- | --- |
+| 100 | -0.1 | 0.4 | 1.1 | 0.6 |
+| 300 | 0.1 | 0.6 | 1.2 | 0.6 |
+| 1,000 | 0.2 | 0.7 | 1.3 | 0.7 |
+
+The margin of error is about 0.05 for trick 1 and 0.1 to 0.2 for the others.
+
+- **There's little to find.** When leading to trick 1, the best two cards are
+  only 0.04 points apart on average, and the luck of a single deal is worth about
+  0.9 points. It takes thousands of guesses to tell such cards apart. With 100,
+  the search does more harm than good.
+- **It's the slowest trick.** The whole hand is still to be played. On a laptop,
+  1,000 guesses would take 4 to 5 seconds in trick 1, against 2.3 in trick 2, 0.7
+  in trick 3 and 0.1 in trick 4.
+- **It would slow down training.** Trick 1 would more than double the extra work,
+  for about 7% of what the search can find.
+
 ## How it's measured
 
 At 5, 10, 15 and 30 minutes, then every 30 minutes, a saved copy plays 20,000
@@ -32,7 +77,9 @@ ratings are then refitted, with random at 0 Elo (`pool.json`).
 
 The first time the best Elo gains less than 5 in 6 hours, the learning rate
 drops from 0.001 to 0.0001. The second time, the run ends. It also ends at 2
-hours if it looks broken.
+hours if it looks broken. A run with search gets more time: after the rate has
+dropped, it goes on until 6 hours bring less than 2 Elo, or until it has trained
+for 30 hours.
 
 At the very end, the best copy plays the yardstick, a rule-based bot that plays
 like a solid casual player. It's a rewrite of the one in
@@ -80,12 +127,17 @@ Then on asus-nvidia, in `repo/training`, after `source ./box_env.sh`:
 ```
 R=$EUCHRE_HOME/runs/run1
 ./target/release/euchre train --run $R            # start a run, or carry on
+./target/release/euchre train --run R3 --search a # the same, learning with search
 ./target/release/euchre train --run R2 --from $R  # carry on from R's best, with a helper
 ./target/release/euchre match A B --games 20000   # random, yardstick, or a saved copy
 ./target/release/euchre export $R/snapshots/NAME.safetensors current.onnx
 ```
 
 To use an exported network in the app, copy it to `public/models/current.onnx`.
+
+`train` also takes `--minutes N`, to stop after N minutes. Runs with the same
+`--seed N` start from the same random network. To carry on with a run that uses
+search, give it `--search` again.
 
 `match` also takes `--partner P`, which seats P across from A instead of a
 second A, and `--seed N` for different deals.
@@ -102,7 +154,7 @@ To start another one, from `~/Workspace/euchre-ai-engine`:
 ```
 mkdir runs/run3
 cp repo/training/target/release/euchre runs/run3/
-nano ~/.config/systemd/user/euchre-train.service  # set the run's folder, --from and log
+nano ~/.config/systemd/user/euchre-train.service  # set the run's folder, options and log
 systemctl --user daemon-reload
 systemctl --user enable --now euchre-train
 ```

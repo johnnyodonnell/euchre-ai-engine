@@ -1,8 +1,9 @@
 //! euchre: trains the Euchre bot by self-play and measures it.
 //!
-//!   euchre train  --run DIR [--from DIR] [--minutes N]
-//!       start a run, or carry on with the one in DIR; --from starts it from
-//!       another run's best copy, with a helper that sees every hand
+//!   euchre train  --run DIR [--search a|b] [--from DIR] [--minutes N] [--seed N]
+//!       start a run, or carry on with the one in DIR; --search tries every legal
+//!       card in tricks 2 to 4; --from starts from another run's best copy, with a
+//!       helper that sees every hand
 //!   euchre match  A B [--games N] [--partner P] [--seed N]
 //!       games to 10 between two teams; P sits across from A instead of a second A
 //!   euchre export NETWORK FILE.onnx

@@ -9,6 +9,10 @@
 //! A run can also carry on from another's best copy with a helper that sees
 //! every hand (see learn.rs). It keeps the other run's clock and pool, so the
 //! ratings of both are on one scale.
+//!
+//! With search, a run learns from every legal card in tricks 2 to 4 (see learn.rs).
+//! Each hand takes longer, so two things differ: the bonus falls by the clock, and
+//! the run gets more time to level off.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -29,6 +33,9 @@ const LOW_RATE: f64 = 1e-4;
 /// The entropy bonus falls from the first to the second over this many hands.
 const BONUS: (f64, f64) = (0.05, 0.01);
 const BONUS_HANDS: f64 = 250e6;
+/// With search it falls over this many minutes, which is how long the first run
+/// took to play those hands.
+const BONUS_MINUTES: f64 = 108.0;
 /// Tests come early at first, then every 30 minutes.
 const EARLY_TESTS: [f64; 3] = [5.0, 10.0, 15.0];
 const TEST_EVERY: f64 = 30.0;
@@ -37,6 +44,10 @@ const TEST_EVERY: f64 = 30.0;
 /// the run ends.
 const MIN_GAIN: f64 = 5.0;
 const PATIENCE: f64 = 360.0;
+/// With search, a run ends below this gain instead, or after this many minutes. The
+/// rate then drops in time to leave it `PATIENCE`.
+const SEARCH_MIN_GAIN: f64 = 2.0;
+const SEARCH_LONGEST: f64 = 1800.0;
 /// By now a healthy run beats random almost always and is still improving.
 const HEALTH_CHECK: f64 = 120.0;
 /// A new helper learns alone for this many minutes before the player listens to it.
@@ -53,6 +64,8 @@ struct Run {
     dropped: f64,
     /// When this run took over from another, in minutes of training, or 0.
     began: f64,
+    /// With search, a card counts by its odds to this power.
+    search: Option<f64>,
 }
 
 impl Run {
@@ -70,7 +83,7 @@ impl Run {
         }
         log(format!("[train] new run, {} weights, {device:?}", net::weight_count(Which::Player)));
         let learner = Learner::new(net::init(Which::Player, device));
-        Run { dir, learner, hands: 0.0, minutes: 0.0, dropped: -1.0, began: 0.0 }
+        Run { dir, learner, hands: 0.0, minutes: 0.0, dropped: -1.0, began: 0.0, search: None }
     }
 
     fn load(dir: PathBuf, path: &Path, device: Device) -> Run {
@@ -82,7 +95,8 @@ impl Run {
             Trained::resume(get("helper"), Which::Helper, get("helper_m1"), get("helper_m2"), step as i64)
         });
         let learner = Learner { player, average: get("average"), helper };
-        Run { dir, learner, hands: p[1], minutes: p[2], dropped: p[3], began: *p.get(4).unwrap_or(&0.0) }
+        let began = *p.get(4).unwrap_or(&0.0);
+        Run { dir, learner, hands: p[1], minutes: p[2], dropped: p[3], began, search: None }
     }
 
     /// Start with another run's best copy, optimizer state, clock and pool, and a new helper.
@@ -129,7 +143,8 @@ impl Run {
     }
 
     fn bonus(&self) -> Bonus {
-        let b = BONUS.0 + (BONUS.1 - BONUS.0) * (self.hands / BONUS_HANDS).min(1.0);
+        let faded = if self.search.is_some() { self.minutes / BONUS_MINUTES } else { self.hands / BONUS_HANDS };
+        let b = BONUS.0 + (BONUS.1 - BONUS.0) * faded.min(1.0);
         Bonus { bids: b, cards: b }
     }
 
@@ -145,15 +160,27 @@ impl Run {
                 return Some("Elo hasn't risen in the last hour".into());
             }
         }
+        let dropped = self.dropped >= 0.0;
+        let (min_gain, longest) = match self.search {
+            Some(_) if dropped => (SEARCH_MIN_GAIN, SEARCH_LONGEST),
+            Some(_) => (MIN_GAIN, SEARCH_LONGEST - PATIENCE),
+            None => (MIN_GAIN, f64::INFINITY),
+        };
         let gain = pool.best_rating(0.0, now) - pool.best_rating(0.0, now - PATIENCE + SLACK);
-        if now - self.dropped.max(self.began) < PATIENCE - SLACK || gain >= MIN_GAIN {
+        let level = now - self.dropped.max(self.began) >= PATIENCE - SLACK && gain < min_gain;
+        if !level && now < longest {
             return None;
         }
-        if self.dropped >= 0.0 {
-            return Some(format!("the best Elo gained only {gain:.1} in {:.0} hours", PATIENCE / 60.0));
+        let why = if level {
+            format!("the best Elo gained only {gain:.1} in {:.0} hours", PATIENCE / 60.0)
+        } else {
+            format!("{:.0} hours are up", longest / 60.0)
+        };
+        if dropped {
+            return Some(why);
         }
         self.dropped = now;
-        log(format!("[train] the best Elo gained only {gain:.1}: learning rate down to {LOW_RATE}"));
+        log(format!("[train] {why}: learning rate down to {LOW_RATE}"));
         None
     }
 }
@@ -164,19 +191,28 @@ fn next_test(last: f64) -> f64 {
 }
 
 /// `--run DIR` is the run's folder. `--from DIR` starts it from another run's
-/// best copy, with a helper. `--minutes N` stops after N minutes, for a trial.
+/// best copy, with a helper. `--search a` tries every legal card in tricks 2 to 4
+/// and counts it by its odds; with `b`, by their square root. `--minutes N` stops
+/// after N minutes, for a trial. Runs with the same `--seed` start with the same
+/// random weights.
 pub fn train(args: &[String]) {
     let dir = PathBuf::from(flag(args, "--run").expect("--run DIR"));
     let limit: f64 = num(args, "--minutes", f64::INFINITY);
+    let search = flag(args, "--search").map(|way| match way.as_str() {
+        "a" => 1.0,
+        "b" => 0.5,
+        _ => panic!("--search a or b, not {way}"),
+    });
     if let Ok(why) = std::fs::read_to_string(dir.join("finished")) {
         return log(format!("[train] this run has finished: {}", why.trim()));
     }
     let device = Device::cuda_if_available();
     assert!(device.is_cuda(), "no GPU found");
+    tch::manual_seed(num(args, "--seed", seed()));
+    let mut run = Run { search, ..Run::open(dir, flag(args, "--from").map(PathBuf::from), device) };
     tch::manual_seed(seed());
     let io = Io::new(device);
     let mut rng = Rng::new(seed() as u64);
-    let mut run = Run::open(dir, flag(args, "--from").map(PathBuf::from), device);
     let mut pool = Pool::load(&run.dir);
     let mut test_at = next_test(pool.last_test());
 
@@ -184,8 +220,8 @@ pub fn train(args: &[String]) {
     let (mut minute, mut half_hour) = (Window::new(), Window::new());
     loop {
         let weights = net::cast(&net::pieces(&run.learner.player.weights, Which::Player));
-        let (decisions, bidding) = self_play(&io, &weights, HANDS, &mut rng);
-        let (gradients, stats) = run.learner.gradients(&io, &decisions, run.bonus());
+        let (decisions, bidding) = self_play(&io, &weights, HANDS, search.is_some(), &mut rng);
+        let (gradients, stats) = run.learner.gradients(&io, &decisions, run.bonus(), search);
         run.learner.update(gradients, run.rate(), run.helper_alone());
         run.hands += HANDS as f64;
         run.minutes += clock.elapsed().as_secs_f64() / 60.0;
