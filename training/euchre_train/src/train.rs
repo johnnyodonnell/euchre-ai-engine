@@ -11,8 +11,8 @@
 //! ratings of both are on one scale.
 //!
 //! With search, a run learns from every legal card in tricks 2 to 4 (see learn.rs).
-//! Each hand takes longer, so two things differ: the bonus falls by the clock, and
-//! the run gets more time to level off.
+//! Each hand takes longer, so the bonus falls by the clock. The run also goes on for
+//! as long as it keeps improving, even slowly.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -28,8 +28,6 @@ use crate::util::{flag, hottest, log, num};
 
 /// New hands per learning step.
 const HANDS: usize = 8192;
-const RATE: f64 = 1e-3;
-const LOW_RATE: f64 = 1e-4;
 /// The entropy bonus falls from the first to the second over this many hands.
 const BONUS: (f64, f64) = (0.05, 0.01);
 const BONUS_HANDS: f64 = 250e6;
@@ -39,15 +37,18 @@ const BONUS_MINUTES: f64 = 108.0;
 /// Tests come early at first, then every 30 minutes.
 const EARLY_TESTS: [f64; 3] = [5.0, 10.0, 15.0];
 const TEST_EVERY: f64 = 30.0;
-/// The run has levelled off when the best rating gains less than this much in
-/// this many minutes. The first time, the learning rate drops. The second time,
-/// the run ends.
+/// The run has levelled off when the best rating gains less than `MIN_GAIN` in
+/// `PATIENCE` minutes. Then the learning rate drops to the next of these, and after
+/// the last one the run ends.
+const RATES: &[f64] = &[1e-3, 1e-4];
 const MIN_GAIN: f64 = 5.0;
 const PATIENCE: f64 = 360.0;
-/// With search, a run ends below this gain instead, or after this many minutes. The
-/// rate then drops in time to leave it `PATIENCE`.
+/// With search, the rate drops in smaller steps, and a run has 12 hours to show a gain,
+/// or a day at the last rate.
+const SEARCH_RATES: &[f64] = &[1e-3, 3e-4, 1e-4];
 const SEARCH_MIN_GAIN: f64 = 2.0;
-const SEARCH_LONGEST: f64 = 1800.0;
+const SEARCH_PATIENCE: f64 = 720.0;
+const SEARCH_LAST_PATIENCE: f64 = 1440.0;
 /// By now a healthy run beats random almost always and is still improving.
 const HEALTH_CHECK: f64 = 120.0;
 /// A new helper learns alone for this many minutes before the player listens to it.
@@ -60,7 +61,9 @@ struct Run {
     learner: Learner,
     hands: f64,
     minutes: f64,
-    /// When the learning rate dropped, in minutes of training, or -1.
+    /// How often the learning rate has dropped, and when it last did, in minutes of
+    /// training, or -1.
+    drops: usize,
     dropped: f64,
     /// When this run took over from another, in minutes of training, or 0.
     began: f64,
@@ -83,20 +86,22 @@ impl Run {
         }
         log(format!("[train] new run, {} weights, {device:?}", net::weight_count(Which::Player)));
         let learner = Learner::new(net::init(Which::Player, device));
-        Run { dir, learner, hands: 0.0, minutes: 0.0, dropped: -1.0, began: 0.0, search: None }
+        Run { dir, learner, hands: 0.0, minutes: 0.0, drops: 0, dropped: -1.0, began: 0.0, search: None }
     }
 
     fn load(dir: PathBuf, path: &Path, device: Device) -> Run {
         let get = |name| net::load(path, name, device);
-        // Step, hands, minutes, dropped, then began and the helper's step if there's a helper.
+        // Step, hands, minutes, dropped, began, the helper's step (-1 without one), drops.
+        // The first runs saved less.
         let p = Vec::<f64>::try_from(get("progress")).expect("progress");
         let player = Trained::resume(get("weights"), Which::Player, get("m1"), get("m2"), p[0] as i64);
-        let helper = p.get(5).map(|&step| {
+        let helper = p.get(5).filter(|&&step| step >= 0.0).map(|&step| {
             Trained::resume(get("helper"), Which::Helper, get("helper_m1"), get("helper_m2"), step as i64)
         });
         let learner = Learner { player, average: get("average"), helper };
         let began = *p.get(4).unwrap_or(&0.0);
-        Run { dir, learner, hands: p[1], minutes: p[2], dropped: p[3], began, search: None }
+        let drops = p.get(6).map_or((p[3] >= 0.0) as usize, |&n| n as usize);
+        Run { dir, learner, hands: p[1], minutes: p[2], drops, dropped: p[3], began, search: None }
     }
 
     /// Start with another run's best copy, optimizer state, clock and pool, and a new helper.
@@ -115,19 +120,19 @@ impl Run {
             player: Trained::resume(weights, Which::Player, old.m1, old.m2, old.step),
             helper: Some(Trained::new(net::init(Which::Helper, device), Which::Helper)),
         };
-        (run.began, run.dropped) = (run.minutes, -1.0);
+        (run.began, run.drops, run.dropped) = (run.minutes, 0, -1.0);
         log(format!("[train] carrying on from {best} in {from:?}, with a new helper"));
         run
     }
 
     fn save(&self) {
         let Learner { player, average, helper } = &self.learner;
-        let mut progress = vec![player.step as f64, self.hands, self.minutes, self.dropped];
         let mut all = vec![("weights", &player.weights), ("average", average), ("m1", &player.m1), ("m2", &player.m2)];
         if let Some(h) = helper {
-            progress.extend([self.began, h.step as f64]);
             all.extend([("helper", &h.weights), ("helper_m1", &h.m1), ("helper_m2", &h.m2)]);
         }
+        let helper_step = helper.as_ref().map_or(-1.0, |h| h.step as f64);
+        let progress = [player.step as f64, self.hands, self.minutes, self.dropped, self.began, helper_step, self.drops as f64];
         let progress = Tensor::from_slice(&progress);
         all.push(("progress", &progress));
         net::save(&self.dir.join("checkpoint.safetensors"), &all);
@@ -138,8 +143,10 @@ impl Run {
         self.learner.helper.is_some() && self.minutes < self.began + HELPER_ALONE
     }
 
-    fn rate(&self) -> f64 {
-        if self.dropped < 0.0 { RATE } else { LOW_RATE }
+    /// The learning rate now, then the ones still to come.
+    fn rates(&self) -> &'static [f64] {
+        let all = if self.search.is_some() { SEARCH_RATES } else { RATES };
+        &all[self.drops..]
     }
 
     fn bonus(&self) -> Bonus {
@@ -160,27 +167,20 @@ impl Run {
                 return Some("Elo hasn't risen in the last hour".into());
             }
         }
-        let dropped = self.dropped >= 0.0;
-        let (min_gain, longest) = match self.search {
-            Some(_) if dropped => (SEARCH_MIN_GAIN, SEARCH_LONGEST),
-            Some(_) => (MIN_GAIN, SEARCH_LONGEST - PATIENCE),
-            None => (MIN_GAIN, f64::INFINITY),
+        let next = self.rates().get(1);
+        let (min_gain, patience) = match (self.search, next) {
+            (None, _) => (MIN_GAIN, PATIENCE),
+            (Some(_), Some(_)) => (SEARCH_MIN_GAIN, SEARCH_PATIENCE),
+            (Some(_), None) => (SEARCH_MIN_GAIN, SEARCH_LAST_PATIENCE),
         };
-        let gain = pool.best_rating(0.0, now) - pool.best_rating(0.0, now - PATIENCE + SLACK);
-        let level = now - self.dropped.max(self.began) >= PATIENCE - SLACK && gain < min_gain;
-        if !level && now < longest {
+        let gain = pool.best_rating(0.0, now) - pool.best_rating(0.0, now - patience + SLACK);
+        if now - self.dropped.max(self.began) < patience - SLACK || gain >= min_gain {
             return None;
         }
-        let why = if level {
-            format!("the best Elo gained only {gain:.1} in {:.0} hours", PATIENCE / 60.0)
-        } else {
-            format!("{:.0} hours are up", longest / 60.0)
-        };
-        if dropped {
-            return Some(why);
-        }
-        self.dropped = now;
-        log(format!("[train] {why}: learning rate down to {LOW_RATE}"));
+        let why = format!("the best Elo gained only {gain:.1} in {:.0} hours", patience / 60.0);
+        let Some(next) = next else { return Some(why) };
+        (self.drops, self.dropped) = (self.drops + 1, now);
+        log(format!("[train] {why}: learning rate down to {next}"));
         None
     }
 }
@@ -222,7 +222,7 @@ pub fn train(args: &[String]) {
         let weights = net::cast(&net::pieces(&run.learner.player.weights, Which::Player));
         let (decisions, bidding) = self_play(&io, &weights, HANDS, search.is_some(), &mut rng);
         let (gradients, stats) = run.learner.gradients(&io, &decisions, run.bonus(), search);
-        run.learner.update(gradients, run.rate(), run.helper_alone());
+        run.learner.update(gradients, run.rates()[0], run.helper_alone());
         run.hands += HANDS as f64;
         run.minutes += clock.elapsed().as_secs_f64() / 60.0;
         clock = Instant::now();

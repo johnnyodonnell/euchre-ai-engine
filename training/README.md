@@ -77,9 +77,11 @@ ratings are then refitted, with random at 0 Elo (`pool.json`).
 
 The first time the best Elo gains less than 5 in 6 hours, the learning rate
 drops from 0.001 to 0.0001. The second time, the run ends. It also ends at 2
-hours if it looks broken. A run with search gets more time: after the rate has
-dropped, it goes on until 6 hours bring less than 2 Elo, or until it has trained
-for 30 hours.
+hours if it looks broken.
+
+A run with search goes on for as long as it keeps improving, even slowly. The
+rate drops to 0.0003 and then to 0.0001, each time 12 hours bring less than 2
+Elo. The run ends when a whole day at the last rate brings less than that.
 
 At the very end, the best copy plays the yardstick, a rule-based bot that plays
 like a solid casual player. It's a rewrite of the one in
