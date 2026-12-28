@@ -145,18 +145,30 @@ body {
   border-style: dashed;
 }
 
+/* A card you can click now lifts clear of the others under the mouse. */
 .card--clickable {
   cursor: pointer;
-  transition: transform 0.05s ease, box-shadow 0.15s ease;
+  transition: transform 0.1s ease, box-shadow 0.15s ease;
 }
 
 .card--clickable:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-14px);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.22);
+}
+
+/* Fills the space the lifted card leaves, so it doesn't drop and flicker with
+   the mouse on its bottom edge. */
+.card--clickable:hover::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 16px;
 }
 
 .card--clickable:active {
-  transform: translateY(-2px);
+  transform: translateY(-10px);
 }
 
 .card--dimmed {
