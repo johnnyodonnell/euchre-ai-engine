@@ -3,25 +3,24 @@ import Card from "./Card";
 
 interface HandProps {
   cards: CardType[];
-  // Not your turn: the hand dims and locks (as in fox-lite).
-  locked: boolean;
-  // Cards you can click now (to play or discard), the rest dimmed; null while
-  // you bid, when no card is clicked.
+  // Cards you can click now (to play or discard), the rest dimmed; null when no
+  // card can be clicked (the bidding, or not your turn), which greys out and
+  // locks the whole hand.
   playable: Set<string> | null;
   onPick: (card: CardType) => void;
 }
 
-export default function Hand({ cards, locked, playable, onPick }: HandProps) {
+export default function Hand({ cards, playable, onPick }: HandProps) {
   return (
-    <div className={locked ? "hand hand--locked" : "hand"}>
+    <div className={playable ? "hand" : "hand hand--locked"}>
       {cards.map((card) => {
-        const canPick = !locked && (playable?.has(card.id) ?? false);
+        const canPick = playable?.has(card.id) ?? false;
         return (
           <Card
             key={card.id}
             card={card}
             onClick={canPick ? () => onPick(card) : undefined}
-            dimmed={!locked && playable !== null && !canPick}
+            dimmed={playable !== null && !canPick}
           />
         );
       })}

@@ -281,7 +281,7 @@ body {
   min-height: 96px;
 }
 
-/* Not your turn: no card can be picked before the bots have moved. */
+/* No card can be clicked: the bidding, or not your turn. */
 .hand--locked {
   opacity: 0.55;
   pointer-events: none;

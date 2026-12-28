@@ -16,8 +16,6 @@ import "./app.css";
 // seats on a three-by-three grid.
 export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame }: TableProps) {
   const playable = playableIds(state, busy);
-  // Your turn to bid, discard or play.
-  const yourTurn = !busy && state.toAct === HUMAN;
   const pick = (card: CardType) =>
     onAct(state.phase === "discard" ? { type: "discard", card } : { type: "play", card });
 
@@ -61,7 +59,7 @@ export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame
         <div className="area-right">{bot(3, "right")}</div>
 
         <div className={`area-you seat${state.sittingOut === HUMAN ? " seat--out" : ""}`}>
-          <Hand cards={state.hands[HUMAN]} locked={!yourTurn} playable={playable} onPick={pick} />
+          <Hand cards={state.hands[HUMAN]} playable={playable} onPick={pick} />
           <SeatMeta
             seat={HUMAN}
             bid={bidOf(HUMAN)}
