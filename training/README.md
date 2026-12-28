@@ -44,6 +44,74 @@ A hand takes twice as long this way: about 68 million an hour instead of 140
 million. So the bonus for varied choices fades by the clock, over the 1.8 hours
 that 250 million hands took in the first run.
 
+### Why we chose version B
+
+We trained both versions for 2 hours from the same random start (`run3` is A,
+`run4` is B). Then they played matches of 400,000 games, with nobody searching:
+
+| Match | Wins in 100 |
+| --- | --- |
+| A against `run1`'s 2-hour copy | 50.2 |
+| B against `run1`'s 2-hour copy | 50.4 |
+| B against A | 50.2 |
+
+The margin of error is 0.15. It covers the luck of the cards, but not luck in
+the training, and we trained each version only once. So we also asked which one
+should be better:
+
+- **For B:** search gives us a result for every card, and all of them are
+  equally reliable. The odds are only the network's current opinion, which is
+  what we're trying to improve. In A, the surer the network gets, the less it
+  learns from its other cards. In a simple model, A takes about 3 times as long
+  as B to correct a card that wrongly has 1% odds, and 11 times as long at
+  0.1%. After 15 hours of `run1`, a third of what the network missed was still
+  on cards under 1%.
+- **For A:** most unlikely cards really are bad, and A aims directly at the
+  most points on average. Our network is too small to get every position right,
+  so A might do a little better in the very end. That's why B only goes part of
+  the way. In a small test, counting every card the same taught the network
+  about a third as much as either version.
+
+Then we checked the logic on a million hands. All of B's lead came from tricks
+2 to 4, the only part where the versions differ. It appeared in the second
+hour, when the networks become sure of their cards, and it was biggest where
+they were wrongly sure:
+
+| Odds given to the card `run1`'s best copy plays | Points lost by B, compared with A |
+| --- | --- |
+| Under 5% | 24% fewer (± 8) |
+| 5 to 20% | 21% fewer (± 10) |
+| 20 to 40% | 13% fewer (± 8) |
+| Over 40% | 5% fewer (± 14) |
+
+One thing didn't fit: we expected most of the lead to come from cards under 5%,
+but they explain only about a third of it.
+
+We also checked whether B keeps changing its mind, because luck moves unlikely
+cards more in B. It was as steady as A. Of the cards that rose from under 20%
+to favourite within half an hour, 7% had fallen back half an hour later,
+against 9% in A.
+
+What the research says:
+
+- [Neural Replicator Dynamics](https://arxiv.org/abs/1906.00190) (DeepMind)
+  describes the same weakness in A's way of learning: raising a move that has
+  low odds "can be very slow". Its fix is to count every move the same. That
+  learned faster and played better in all three small games they tried.
+- [DeepNash](https://arxiv.org/abs/2206.15378), DeepMind's Stratego program,
+  uses that fix. It ranked among the top human players.
+- [A later paper](https://arxiv.org/abs/2206.02036) tried a blend of the two on
+  two simple single-player tasks, and it did slightly worse than the normal
+  way. It only saw the results of the moves it played, though, and we see them
+  all.
+- We found no paper that uses the square root. It's our own middle way, so the
+  evidence for it is the trial above.
+
+A 2-hour trial shows how fast each version learns, not where it levels off.
+Since the long run may take as long as it needs, that's still an open question.
+We decided to train with one version from start to finish, and logic and trial
+both point to B.
+
 ### Why trick 1 is left out
 
 We measured how much the bot in the app gains from searching while it plays. It
