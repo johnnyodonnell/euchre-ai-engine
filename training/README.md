@@ -137,6 +137,21 @@ The margin of error is about 0.05 for trick 1 and 0.1 to 0.2 for the others.
 - **It would slow down training.** Trick 1 would more than double the extra work,
   for about 7% of what the search can find.
 
+### Why bids are left out
+
+Search has nothing to add there. We tried every bid on 1,000 guesses at the
+hidden cards, in 2,000 bidding decisions by `run1`'s best copy. Better bids
+would have gained 0.0 ± 0.05 wins in 100, and better discards 0.03 ± 0.03. Better
+cards would have gained 2.5 ± 0.5 in the same test.
+
+Bids are easier to learn. The first round has only about 423,000 different
+decisions (hand, upcard and seat), and a long run meets each of them thousands
+of times. That's enough for normal training to see through the luck. From trick
+2 on, nearly every position is new.
+
+Against casual players, better bids do gain something, but only for a bot that
+knows how those players play.
+
 ## How it's measured
 
 At 5, 10, 15 and 30 minutes, then every 30 minutes, a saved copy plays 20,000
