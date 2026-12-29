@@ -148,24 +148,26 @@ fn forward_play(w: &[Tensor], x: &Tensor) -> Tensor {
 /// Turns packed positions into the network's inputs and picks moves.
 pub struct Io {
     pub device: Device,
-    bits: Tensor,
+    /// 0 to 7: how far to shift a byte for each of its bits.
+    shifts: Tensor,
     moves: Tensor,
 }
 
 impl Io {
     pub fn new(device: Device) -> Io {
-        let bits: Vec<f32> = (0..256 * 8).map(|i| ((i / 8) >> (i % 8) & 1) as f32).collect();
         Io {
             device,
-            bits: Tensor::from_slice(&bits).view([256, 8]).to_device(device).to_kind(Kind::BFloat16),
+            shifts: Tensor::arange(8, (Kind::Uint8, device)),
             moves: Tensor::arange(MOVES as i64, (Kind::Int64, device)),
         }
     }
 
-    /// [n, bytes] -> [n, bytes * 8] zeros and ones.
+    /// [n, bytes] -> [n, bytes * 8] zeros and ones. Looking the bytes up in a table
+    /// of 256 rows takes the GPU about 6 times as long.
     fn bits(&self, packed: &Tensor) -> Tensor {
         let size = packed.size();
-        Tensor::embedding(&self.bits, &packed.to_kind(Kind::Int), -1, false, false).view([size[0], size[1] * 8])
+        let bits = packed.unsqueeze(-1).bitwise_right_shift(&self.shifts).bitwise_and_(1i64);
+        bits.to_kind(Kind::BFloat16).view([size[0], size[1] * 8])
     }
 
     /// The player's inputs from `encode`'s bytes.
@@ -210,7 +212,7 @@ impl Io {
 
     /// A copy for another thread. It uses the same memory.
     pub fn share(&self) -> Io {
-        Io { device: self.device, bits: self.bits.shallow_clone(), moves: self.moves.shallow_clone() }
+        Io { device: self.device, shifts: self.shifts.shallow_clone(), moves: self.moves.shallow_clone() }
     }
 }
 
