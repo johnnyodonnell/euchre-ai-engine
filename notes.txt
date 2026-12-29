@@ -55,4 +55,25 @@
         * Another option is to only use the search during training. Then
             the model could learn from it, and the bots would still play
             instantly.
+    - Make training about 30% faster by merging the GPU's small steps
+        * Right now libtorch runs each layer of the model as several small
+            GPU jobs, and each job reads its numbers from memory and writes
+            them back. We'd merge the small jobs into four GPU programs of
+            our own, written in Rust. libtorch would still do the big
+            matrix multiplications.
+        * We tested a prototype on 12/29/2026. Training with search went
+            from about 115 to 150 million hands an hour.
+        * libtorch works out by itself how to adjust the model after each
+            batch of hands. For our own programs we'd have to write that
+            part by hand, and a mistake there could quietly make the model
+            learn worse.
+        * Our programs also round numbers in fewer places. On the same
+            hands, the adjustments to the parts that pick moves came out
+            about 2% different. A different batch of hands changes them by
+            about 143%, so we don't expect the rounding to matter.
+        * Before using this, we should train both ways from the same model
+            and let the results play each other. Two runs each way, half an
+            hour each, would take about two hours.
+        * The prototype is on asus-nvidia, in checks/throughput. One of the
+            four programs is in Rust so far, and the others are in C++.
 
