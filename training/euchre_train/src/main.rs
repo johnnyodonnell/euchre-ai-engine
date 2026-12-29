@@ -23,6 +23,8 @@ use tch::Device;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    // The maths runs on the GPU. libtorch's CPU threads would only slow ours down.
+    tch::set_num_threads(1);
     match words[..] {
         ["train", ..] => train::train(&args),
         ["match", a, b, ..] => versus(a, b, &args),
