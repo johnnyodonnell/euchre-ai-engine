@@ -4,8 +4,8 @@ One neural network learns Euchre by playing itself, on an ASUS Ascent GX10
 (`asus-nvidia`). All of it is Rust. The app plays the network in the browser.
 
 - `euchre_core/` has the rules (a port of `src/engine/game.ts`), what the
-  network sees, and two simple bots: random and the yardstick. It has no
-  dependencies and builds anywhere.
+  network sees, a check for hands whose points are settled, and two simple bots:
+  random and the yardstick. It has no dependencies and builds anywhere.
 - `euchre_train/` is the `euchre` program: the network, learning, Elo tests,
   matches and the export for the browser. It runs on the GPU through
   [tch](https://github.com/LaurentMazare/tch-rs), which calls libtorch.
@@ -40,9 +40,9 @@ There are two versions:
 - `--search b`: a card counts by the square root of its odds, so cards that the
   network thinks unlikely count more.
 
-A hand takes twice as long this way: about 68 million an hour instead of 140
-million. So the bonus for varied choices fades by the clock, over the 1.8 hours
-that 250 million hands took in the first run.
+A hand takes longer this way (see [Speed](#speed)). So the bonus for varied
+choices fades by the clock, over the 1.8 hours that 250 million hands took in the
+first run.
 
 ### Why we chose version B
 
@@ -171,6 +171,27 @@ like a solid casual player. It's a rewrite of the one in
 [Euchre Lab](https://github.com/Meskupie/euchre-lab) (MIT License, Copyright (c)
 2026 Michael Skupien).
 
+## Speed
+
+This is how many hands an hour training plays on `asus-nvidia`, with the miner
+off:
+
+| | Before 29 December 2026 | Now |
+| --- | --- | --- |
+| With search | 66 million | 113 million |
+| Without | 140 million | 180 million |
+
+- **Settled hands stop early.** The search used to play every hand out to its
+  last card. In 64% of those positions, the points couldn't change any more,
+  whatever anyone played. `settled.rs` spots them by trying every way to play the
+  rest, up to 100 cards. The search learns the same points as before: in 500,000
+  random positions and 2 million play-outs, the check was never wrong.
+- **Inputs unpack faster.** They go to the GPU as packed bits. We used to unpack
+  them with a lookup table, and the GPU treated every byte as a separate job. Bit
+  shifts are about 6 times as fast.
+- **libtorch uses one CPU thread.** The maths runs on the GPU, so its other 19
+  threads only got in the way of ours.
+
 ## The runs so far
 
 | Run | What it did | Training time | Best copy | Elo |
@@ -232,7 +253,8 @@ second A, and `--seed N` for different deals.
 A run saves everything it needs about once a minute, so it carries on after a
 crash or a restart. Long runs go through a systemd user service on asus-nvidia,
 `euchre-train`. It starts a copy of the program kept in the run's folder, so
-building new code can't disturb them.
+building new code can't disturb them. It also keeps the program on the 10 fast
+cores, which is about 3% faster.
 
 To start another one, from `~/Workspace/euchre-ai-engine`:
 
