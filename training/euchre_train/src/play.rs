@@ -8,6 +8,7 @@ use euchre_core::cards::cards;
 use euchre_core::encode::{encode, encode_hidden, PACKED};
 use euchre_core::hand::*;
 use euchre_core::rng::Rng;
+use euchre_core::settled::settled_points;
 use tch::Tensor;
 
 use crate::net::{self, Io, Which};
@@ -159,11 +160,12 @@ fn try_cards(io: &Io, weights: &[Tensor], spots: &[Spot], favourites: &[u8], han
 }
 
 /// Threads that play hands out, and how many positions each sends the GPU at once.
-/// These kept it busiest.
-const THREADS: usize = 2;
-const BATCH: usize = 12_288;
+/// 4 to 6 threads with 4,096 to 8,192 positions were all about as fast.
+const THREADS: usize = 4;
+const BATCH: usize = 8192;
 
-/// Play these hands to their end, everyone making their favourite moves.
+/// Play these hands until their points are settled, everyone making their
+/// favourite moves.
 fn play_out(io: &Io, weights: &[Tensor], hands: &mut [Hand]) {
     let todo = Mutex::new(hands.iter_mut());
     std::thread::scope(|scope| {
@@ -181,6 +183,10 @@ fn play_out(io: &Io, weights: &[Tensor], hands: &mut [Hand]) {
                     let (mut packed, mut legals) = (Vec::new(), Vec::new());
                     live.retain_mut(|h| {
                         let Some(legal) = next_choice(h) else { return false };
+                        if let Some(points) = settled_points(h) {
+                            h.points = points;
+                            return false;
+                        }
                         packed.extend(encode(h));
                         legals.push(legal as i64);
                         true

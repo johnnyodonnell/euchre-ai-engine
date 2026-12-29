@@ -196,8 +196,13 @@ impl Hand {
         self.on_table = 0;
     }
 
+    /// How many are playing: 4, or 3 when someone goes alone.
+    pub fn players(&self) -> u8 {
+        if self.sitting_out == NONE { 4 } else { 3 }
+    }
+
     /// The next seat that's playing.
-    fn left_of(&self, seat: u8) -> u8 {
+    pub fn left_of(&self, seat: u8) -> u8 {
         let next = (seat + 1) & 3;
         if next == self.sitting_out {
             (next + 1) & 3
@@ -216,7 +221,7 @@ impl Hand {
         self.played[seat] |= 1 << card;
         self.trick.cards[seat] = card;
         self.on_table += 1;
-        if self.on_table < if self.sitting_out == NONE { 4 } else { 3 } {
+        if self.on_table < self.players() {
             self.to_act = self.left_of(self.to_act);
             return;
         }
@@ -228,14 +233,18 @@ impl Hand {
         self.lead(winner);
         if self.tricks_played == 5 {
             self.phase = Phase::Done;
-            let makers = self.maker & 1;
-            let points = match self.tricks_won[makers as usize] {
-                5 => if self.alone { 4 } else { 2 },
-                3 | 4 => 1,
-                _ => -2,
-            };
-            self.points = if makers == 0 { points } else { -points };
+            self.points = self.points_for_tricks(self.tricks_won[self.maker as usize & 1]);
         }
+    }
+
+    /// Points for seats 0 and 2 if the makers win this many tricks.
+    pub fn points_for_tricks(&self, makers: u8) -> i8 {
+        let points = match makers {
+            5 => if self.alone { 4 } else { 2 },
+            3 | 4 => 1,
+            _ => -2,
+        };
+        if self.maker & 1 == 0 { points } else { -points }
     }
 
     /// The seat winning the trick on the table.
