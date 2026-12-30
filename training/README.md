@@ -238,6 +238,21 @@ yardsticks it wins 77.2 (± 0.4) with search and 77.0 (± 0.3) without.
 - **People get more leeway than bots.** The search expects a bot to make the
   network's favourite move 9 times in 10. For a person, it goes by the network's
   odds, and one move in 10 can be anything.
+- **It works best against its own network.** The search expects a bot to have the
+  network's habits, down to which of two equal cards it plays. `run1`'s best copy has
+  other habits: its favourite is a different move in 1 of 5 decisions, though most of
+  those are worth the same. With 300 guesses, we measured what the search gains
+  against each, reading their moves with a bot's leeway or a person's, in wins in 100
+  games (± 0.3):
+
+  | | As a bot | As a person |
+  | --- | --- | --- |
+  | Against its own network | 2.4 | 1.6 |
+  | Against `run1`'s best copy | 1.2 | 1.0 |
+
+  So knowing the habits is worth 0.8 against its own network, and nothing we could
+  measure against the other one. The rest of the gap is probably there because the
+  search also plays the hands out as if everyone were the same network.
 - **ISMCTS did worse.** It builds one tree of moves over all the guesses. With the
   same number of play-outs, it won 1.6 more games in 100 than `run1`'s best copy
   without search, against 2.5 for IIMC. When the network judged positions instead of

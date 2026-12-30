@@ -51,8 +51,7 @@ The first match was 4 million games (± 0.05), and the other two were 40,000 eac
 (± 0.5).
 
 Looking ahead helps most against players who play like the network, because the bots
-guess the hidden cards from what the network would have done. Against a casual player,
-we couldn't measure a difference.
+expect everyone to. Against a casual player, we couldn't measure a difference.
 
 In the app, you're one of the four players:
 
