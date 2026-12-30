@@ -1,6 +1,7 @@
 
 
-* Feature ideas
+* Future ideas
+    - Bigger neural network
     - Change how the model is rewarded so that it includes the game score
         * Right now each hand's points determine the model's reward, and
             the model never sees the score. So it plays the same way at
