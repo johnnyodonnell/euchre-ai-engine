@@ -150,24 +150,35 @@ both point to B.
 In training, the search plays the cards out on the real deal. That isn't cheating:
 the network never sees the hidden cards, and each position comes up with every
 deal that fits it, as often as it really happens. So over many hands, it learns
-from the same averages as if it had guessed the deals.
+from the same averages as if it had guessed the deals. We compared the two on
+42,560 decisions by `run4`'s best copy, and they agreed within the margin of error.
 
-A guessed deal has to be likely, so guessing means asking the network about
-thousands of hands first. In return, every position gets an average over many
-deals instead of one lucky or unlucky one. We checked whether that's worth it:
+What guesses would change is the luck. Each position would get an average over many
+deals instead of one lucky or unlucky one. But they can't make up for what they
+cost. With 300 guesses, a position tells us at most as much as 300 positions with
+their real deals do, and it takes as long as about 700 of them. Every guess is
+played out like a real deal, and finding likely ones means asking the network about
+thousands of hands first.
 
-- **Early on, it's far too slow.** We gave both ways the same computing time, 75
-  seconds, to improve a young network. Real deals taught it 4.3 thousandths of a
-  point a hand (± 0.5), and 300 guesses for each position taught it 0.5 (± 0.3).
-- **At the end, there's nothing left for it to teach.** We took `run4`'s best copy
-  and learned the last layer again, on averages over guessed deals. It got no
-  better: -1.3 (± 0.7) and -0.6 (± 0.6) thousandths of a point a hand in two tries.
-  Real deals gave 0.1 (± 0.4).
+- **In our test, real deals taught much more.** We gave both ways 75 seconds to
+  improve the last layer of a young network. Real deals gained 4.3 thousandths of a
+  point a hand (± 0.5), and 300 guesses for each position gained 0.5 (± 0.3).
+- **Research agrees.** [A theory paper](https://jmlr.org/papers/v17/10-364.html)
+  advises trying each position once, and as many positions as possible. The makers
+  of [DouZero](https://arxiv.org/abs/2106.06135), a strong card bot, found the luck
+  "greatly outweighed by the scalability it provides".
 
-The search still finds better cards while the bot plays, so the network isn't
-perfect. But less luck in its lessons doesn't help it any more. We think it has
-reached what a network of this size can hold. We only tested the last layer,
-though. A full run on guessed deals would take many times as long as this one.
+So guessed deals should lead to the same network, only much later. One idea does
+need them, though: letting the bots look ahead while they play the training games.
+With the real deal, that would be cheating. Bids and trick 1 would then be learned
+at a table like the app's. We haven't tried it, and we'd expect little from it: when
+one team looks ahead, only 2.6% of hands end differently.
+
+After training, we tried both on `run4`'s best copy, and neither made its last layer
+any better (-0.4 ± 0.2 with guesses, 0.0 ± 0.1 with real deals). That doesn't mean the
+network has nothing left to learn: with real deals, the test found nothing to gain in
+`run1`'s best copy either, and `run4` still beat it. The search still finds better
+cards while the bot plays, too. Our guess is that the network's size is the limit now.
 
 ### Why trick 1 is left out
 
