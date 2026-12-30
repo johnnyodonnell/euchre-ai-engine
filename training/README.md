@@ -216,7 +216,9 @@ of times. That's enough for normal training to see through the luck. From trick
 2 on, nearly every position is new.
 
 Against casual players, better bids do gain something, but only for a bot that
-knows how those players play.
+knows how those players play. All of this counts points. Bids that also look at the
+score would gain about 1.3 (see
+[How close is it to the limit?](#how-close-is-it-to-the-limit)).
 
 ## Searching while it plays
 
@@ -273,6 +275,63 @@ In the app, nearly all of the time goes to the network's maths, so
 `euchre_web/src/net.rs` does that itself. It's about twice as fast on one core as
 onnxruntime-web, which the app used before, with the same scores (within 0.0001).
 It also saves a 15 MB download.
+
+## How close is it to the limit?
+
+In the long run, nobody can beat a perfect bot more than half the time. So we
+measured how often a perfect thinker would beat our network: about **54 in 100**.
+The app's bots, which look ahead in tricks 2 to 4, win 52.1 (± 0.5) against it.
+
+The test looks at single decisions:
+
+1. `run4`'s best copy plays all four seats, and we pick 32,000 of its decisions at
+   random.
+2. For each one, we list every hand the other players could hold, using only what
+   the player could know. We weigh the hands by what the network would have done
+   with them, and draw 2,000 deals.
+3. Every legal move is played out on each deal, with everyone making the network's
+   favourite moves after it. Half of the deals show which move is best. The other
+   half measure how much better it is than the network's own, so a lucky pick
+   doesn't count as a gain.
+4. We add up the gains over a whole game.
+
+This is what the best moves would gain, in wins in 100 games:
+
+| | Best for points | Best for winning the game |
+| --- | --- | --- |
+| Bids and discards | under 0.1 | 1.3 |
+| Trick 1 | 0.2 | 0.3 |
+| Tricks 2 to 4 | 2.6 | 2.7 |
+| **Together** | **2.9** | **4.3** |
+
+The margin of error is 0.3 for tricks 2 to 4 and the sums, and 0.1 for the rest.
+
+- **The score is most of what's left.** The network only learned to win points, and
+  it never sees the score. Its bids are about perfect for points, but not for
+  winning the game. Nearly all of that gap is in hands where a team already has 6
+  points or more.
+- **The app's bots already get about half of it.** Their 2.1 comes from tricks 2 to
+  4, where they look ahead much like this test does.
+
+Adding up single decisions works because a better player's lead is the sum of what
+its moves gain over the network's, in the positions it gets into ([Kakade and
+Langford, 2002](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/KakadeLangford-icml2002.pdf),
+lemma 6.1). But the test has three blind spots:
+
+- **It's only about beating this network.** Against people, there's more to win. Two
+  bots that knew exactly how two yardsticks play would win about 5 more in 100 than
+  the app's bots do.
+- **It only knows positions from the network's own games.** A better player may get
+  into others, where there's more to gain. The paper above warns about that, and it
+  has happened in Go: [an opponent trained only to beat a superhuman
+  bot](https://arxiv.org/abs/2211.00241) won over 97% of its games.
+- **It changes one player's moves at a time.** Two partners who change their play
+  together could find more.
+
+Training an opponent that only has to beat our network would show how much the last
+two matter. We haven't done that yet.
+
+The test was a throwaway program and isn't in this repo.
 
 ## How it's measured
 
