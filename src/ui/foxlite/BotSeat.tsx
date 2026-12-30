@@ -18,17 +18,19 @@ interface BotSeatProps {
 
 // A bot: its cards overlapped, face down, then its name and pills on the outer
 // side, away from the table. A bot that sits out shows no cards. The thinking bar
-// starts again for each card (its key), even if the bot plays two in a row.
+// sits under the middle of the cards. It starts again for each card (its key), even
+// if the bot plays two in a row.
 export default function BotSeat({ seat, cards, bid, isDealer, sittingOut, thinking, side }: BotSeatProps) {
   const classes = ["seat", side === "top" ? "seat--top" : `seat--side seat--${side}`, sittingOut ? "seat--out" : ""];
   return (
     <div className={classes.filter(Boolean).join(" ")}>
       <div className="fan">
-        {!sittingOut && cards.map((card) => <Card key={card.id} card={card} faceDown />)}
+        <div className="fan__cards">
+          {!sittingOut && cards.map((card) => <Card key={card.id} card={card} faceDown />)}
+          {thinking && <ThinkBar key={cards.length} name={NAMES[seat]} />}
+        </div>
       </div>
-      <SeatMeta seat={seat} bid={bid} isDealer={isDealer} sittingOut={sittingOut}>
-        {thinking && <ThinkBar key={cards.length} name={NAMES[seat]} />}
-      </SeatMeta>
+      <SeatMeta seat={seat} bid={bid} isDealer={isDealer} sittingOut={sittingOut} />
     </div>
   );
 }

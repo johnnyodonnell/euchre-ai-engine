@@ -179,6 +179,11 @@ body {
   min-height: 96px;
 }
 
+.fan__cards {
+  position: relative;
+  display: flex;
+}
+
 .fan .card + .card {
   margin-left: -28px;
 }
@@ -189,7 +194,6 @@ body {
 }
 
 .seat__meta {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -207,10 +211,6 @@ body {
 /* Partner: the name and pills above the cards. */
 .seat--top {
   flex-direction: column-reverse;
-}
-
-.seat--top .seat__meta {
-  justify-content: center;
 }
 
 /* Ada and Boyd: the name and pills stacked on the outer side of the cards,
@@ -250,14 +250,16 @@ body {
   opacity: 0.6;
 }
 
-/* Under a bot's name while it thinks, in space that's free during play. */
-.seat .think-bar {
-  top: 1.35rem;
+/* Under the middle of a bot's cards while it thinks. It takes up no space:
+   Partner's fits in the gap above the table box. */
+.fan .think-bar {
+  top: calc(100% + 9px);
+  left: calc(50% - 40px);
   width: 80px;
   background: var(--line);
 }
 
-.seat .think-bar__fill {
+.fan .think-bar__fill {
   background: #475569;
 }
 
