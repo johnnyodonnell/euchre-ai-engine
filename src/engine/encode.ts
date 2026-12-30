@@ -11,6 +11,8 @@ import { SEATS, TRICKS_PER_HAND, effectiveSuit, teamOf } from "./game";
 import type { Action, Card, GameState, Play, Suit } from "./game";
 
 export const INPUTS = 741;
+export const MOVES = 33;
+export const POSITION_BYTES = 96; // for the search: a bit for each input
 
 const DECK = 24;
 // Suits of the same colour are numbers 0 and 1, or 2 and 3.
@@ -23,6 +25,14 @@ const ALONE = 4; // added to a call
 const baseSuit = (state: GameState): number => SUIT_NUMBER[state.trump ?? state.upcard.suit];
 const cardNumber = (card: Card, base: number): number =>
   (SUIT_NUMBER[card.suit] ^ base) * 6 + card.rank - 9;
+
+// How many bids were a pass: all so far, or those before the bid that made trump.
+function passes(state: GameState): number {
+  // Only round 1 can make the upcard's suit trump.
+  const round2 = state.trump ? state.trump !== state.upcard.suit : state.phase === "bid2";
+  const turn = ((state.maker ?? state.toAct) - state.dealer - 1 + SEATS) % SEATS;
+  return turn + (round2 ? SEATS : 0);
+}
 
 // The network's output for an action.
 export function moveNumber(state: GameState, action: Action): number {
@@ -38,6 +48,26 @@ export function moveNumber(state: GameState, action: Action): number {
     case "play":
       return cardNumber(action.card, base);
   }
+}
+
+// What the player to act knows about the hand, for the search. The order is in
+// training/euchre_web/src/lib.rs (`read`). Suits aren't relative to trump here.
+export function knownHand(state: GameState): Uint8Array {
+  const me = state.toAct;
+  const card = (c: Card | null): number => (c ? cardNumber(c, 0) : DECK);
+  const mine = state.hands[me].reduce((set, c) => set | (1 << card(c)), 0);
+  const call = state.trump ? SUIT_NUMBER[state.trump] ^ SUIT_NUMBER[state.upcard.suit] : 0;
+  const plays = [...state.tricks.flatMap((t) => t.plays), ...state.trick];
+  return Uint8Array.of(
+    me,
+    state.dealer,
+    card(state.upcard),
+    card(me === state.dealer ? state.discard : null),
+    ...[mine, mine >> 8, mine >> 16],
+    passes(state),
+    state.trump ? ORDER_UP + call + (state.alone ? ALONE : 0) : PASS,
+    ...plays.map((p) => card(p.card)),
+  );
 }
 
 export function encode(state: GameState): Float32Array {
@@ -56,13 +86,10 @@ export function encode(state: GameState): Float32Array {
   for (const c of hand) card(8, c);
   card(32, state.upcard);
 
-  // Only round 1 can make the upcard's suit trump.
-  const orderedUp = trump === state.upcard.suit;
-  const pickedUp = orderedUp && dealer !== state.sittingOut;
+  const pickedUp = trump === state.upcard.suit && dealer !== state.sittingOut;
   x[56 + (phase === "bid1" ? 0 : pickedUp ? 1 : 2)] = 1;
   // The bidding turn: the winning bid's, once trump is made.
-  const round2 = trump === null ? phase === "bid2" : !orderedUp;
-  x[59 + ((maker ?? me) - dealer - 1 + SEATS) % SEATS + (round2 ? SEATS : 0)] = 1;
+  x[59 + passes(state)] = 1;
   if (maker !== null) x[67 + seat(maker)] = 1;
   if (state.alone) x[71] = 1;
   const myDiscard = me === dealer ? state.discard : null;

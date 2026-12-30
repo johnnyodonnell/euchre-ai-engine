@@ -75,6 +75,12 @@ export function gameOverLine(state: GameState): string | null {
   return `${TEAM_NAMES[winner]} win ${a}–${b}`;
 }
 
+// The bot that's choosing a move, if any. Both tables show a <ThinkBar> next to it.
+// While you sit out, a finished trick stays in sight as its winner thinks.
+export function thinkingSeat(state: GameState, busy: boolean): number | null {
+  return busy ? (state.trickWinner ?? state.toAct) : null;
+}
+
 // The ids of your cards you can click now: one to play, or (as the dealer who
 // picked up) one to discard. Null when it isn't your turn, which locks your hand.
 export function playableIds(state: GameState, busy: boolean): Set<string> | null {

@@ -49,6 +49,22 @@
   opacity: 0.4;
 }
 
+/* Under the plate while a bot thinks, as in the poker apps. */
+.seat .think-bar {
+  z-index: 2;
+  left: -80px;
+  top: 32px;
+  width: 160px;
+  background: rgba(8, 12, 18, 0.85);
+  box-shadow:
+    0 0 0 1px rgba(110, 220, 240, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.seat .think-bar__fill {
+  background: linear-gradient(90deg, #4fd8ec 0%, #b8f4ff 85%, #ffffff 100%);
+}
+
 /* Bid tab, on the plate's top-left edge. */
 .seat-label {
   position: absolute;

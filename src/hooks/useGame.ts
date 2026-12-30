@@ -9,28 +9,29 @@ import {
 } from "../engine/game";
 import type { Action, GameState } from "../engine/game";
 // The bots' engine. Swap this one import to plug in a different engine.
-import { bestMove } from "../engine/neural";
+import { bestMove } from "../engine/search";
 
 const BOT_PHASES = new Set(["bid1", "bid2", "discard", "play"]);
 
-// Run the bots until the human is to act, a trick is finished (it waits for a
-// click), or the hand is over. While you sit out (your partner went alone) the
-// tricks aren't held for a click: the hand plays straight through to its
-// result. No artificial delay: each move is awaited only because the network
-// runs asynchronously. The step cap is a runaway-loop backstop.
-async function advance(start: GameState): Promise<GameState> {
+// Every state the bots bring about, until the human is to act, a trick is finished
+// (it waits for a click), or the hand is over. While you sit out (your partner went
+// alone), tricks aren't held for a click: each stays in sight until the next card is
+// led. There's no artificial delay. Some cards take a while because the bots look
+// ahead before they play them. The step cap is a runaway-loop backstop.
+async function* botMoves(start: GameState): AsyncGenerator<GameState> {
   let s = start;
   for (let step = 0; step < 1000; step++) {
-    if (s.phase === "trick-done" && s.sittingOut === HUMAN) {
-      s = collectTrick(s);
-      continue;
+    const held = s.phase === "trick-done" && s.sittingOut === HUMAN;
+    if (held) s = collectTrick(s);
+    if (!BOT_PHASES.has(s.phase) || s.toAct === HUMAN) {
+      if (held) yield s;
+      return;
     }
-    if (!BOT_PHASES.has(s.phase) || s.toAct === HUMAN) break;
     const next = applyAction(s, await bestMove(s));
     if (next === s) throw new Error(`The bot made an illegal move in ${s.phase}`);
     s = next;
+    yield s;
   }
-  return s;
 }
 
 export function useGame(): {
@@ -60,10 +61,11 @@ export function useGame(): {
       set(start);
       setBusy(true);
       try {
-        const end = await advance(start);
-        if (generation.current !== my) return;
-        set(end);
-        setBusy(false);
+        for await (const s of botMoves(start)) {
+          if (generation.current !== my) return;
+          set(s);
+        }
+        if (generation.current === my) setBusy(false);
       } catch (error) {
         console.error(error);
         if (generation.current === my) setFailed(true);

@@ -1,0 +1,11 @@
+[package]
+name = "euchre_web"
+version = "0.1.0"
+edition = "2021"
+description = "The app's bots, compiled to WebAssembly."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+euchre_core = { path = "../euchre_core" }

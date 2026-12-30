@@ -1,9 +1,16 @@
 [workspace]
 resolver = "2"
-members = ["euchre_core", "euchre_train"]
+members = ["euchre_core", "euchre_train", "euchre_web"]
 # The rules build anywhere; the trainer needs libtorch (see README.md).
 default-members = ["euchre_core"]
 
 [profile.release]
 opt-level = 3
 lto = "thin"
+
+# For the app's bots: one small file.
+[profile.web]
+inherits = "release"
+lto = true
+panic = "abort"
+strip = true

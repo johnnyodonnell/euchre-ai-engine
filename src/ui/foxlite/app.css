@@ -189,6 +189,7 @@ body {
 }
 
 .seat__meta {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -206,6 +207,10 @@ body {
 /* Partner: the name and pills above the cards. */
 .seat--top {
   flex-direction: column-reverse;
+}
+
+.seat--top .seat__meta {
+  justify-content: center;
 }
 
 /* Ada and Boyd: the name and pills stacked on the outer side of the cards,
@@ -243,6 +248,17 @@ body {
 
 .seat--out .seat__name {
   opacity: 0.6;
+}
+
+/* Under a bot's name while it thinks, in space that's free during play. */
+.seat .think-bar {
+  top: 1.35rem;
+  width: 80px;
+  background: var(--line);
+}
+
+.seat .think-bar__fill {
+  background: #475569;
 }
 
 /* pills (fox-lite's score badges) */

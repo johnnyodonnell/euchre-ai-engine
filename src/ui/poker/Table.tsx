@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { HUMAN, SEATS } from "../../engine/game";
 import type { Card as CardType } from "../../engine/game";
-import { playableIds } from "../shared/labels";
+import { playableIds, thinkingSeat } from "../shared/labels";
 import type { TableProps } from "../shared/types";
 // The page styles first (reset, dark room, fonts), then the table's.
 import "./page.css";
@@ -38,10 +38,12 @@ export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame
     onAct(state.phase === "discard" ? { type: "discard", card } : { type: "play", card });
 
   const bidding = state.phase === "bid1" || state.phase === "bid2";
+  const waiting = state.phase === "trick-done" && !busy;
+  const thinking = thinkingSeat(state, busy);
 
   return (
     // A finished trick stays on the table until you click anywhere.
-    <div className={`viewport ${state.phase === "trick-done" ? "waiting-click" : ""}`} onClick={onCollect}>
+    <div className={`viewport ${waiting ? "waiting-click" : ""}`} onClick={onCollect}>
       <div
         className="stage"
         style={{ width: STAGE_WIDTH, height: STAGE_HEIGHT, transform: `scale(${scale})` }}
@@ -66,6 +68,7 @@ export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame
             bid={state.bids[seat]}
             isDealer={seat === state.dealer}
             sittingOut={seat === state.sittingOut}
+            thinking={seat === thinking}
             cards={seat === HUMAN ? [] : state.hands[seat]}
           />
         ))}

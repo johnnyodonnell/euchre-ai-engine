@@ -1,6 +1,6 @@
 import { HUMAN } from "../../engine/game";
 import type { Card as CardType } from "../../engine/game";
-import { playableIds } from "../shared/labels";
+import { playableIds, thinkingSeat } from "../shared/labels";
 import type { TableProps } from "../shared/types";
 import BotSeat from "./BotSeat";
 import SeatMeta from "./SeatMeta";
@@ -28,6 +28,7 @@ export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame
     return bidding || passed ? bid : null;
   };
 
+  const thinking = thinkingSeat(state, busy);
   const bot = (seat: number, side: "top" | "left" | "right") => (
     <BotSeat
       seat={seat}
@@ -35,10 +36,11 @@ export default function Table({ state, busy, onAct, onCollect, onNext, onNewGame
       bid={bidOf(seat)}
       isDealer={state.dealer === seat}
       sittingOut={state.sittingOut === seat}
+      thinking={thinking === seat}
       side={side}
     />
   );
-  const waiting = state.phase === "trick-done";
+  const waiting = state.phase === "trick-done" && !busy;
 
   return (
     // A finished trick stays on the table until you click anywhere.
