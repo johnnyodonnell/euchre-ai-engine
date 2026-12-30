@@ -4,11 +4,14 @@ One neural network learns Euchre by playing itself, on an ASUS Ascent GX10
 (`asus-nvidia`). All of it is Rust. The app plays the network in the browser.
 
 - `euchre_core/` has the rules (a port of `src/engine/game.ts`), what the
-  network sees, a check for hands whose points are settled, and two simple bots:
-  random and the yardstick. It has no dependencies and builds anywhere.
+  network sees, the search that looks ahead before a card, a check for hands whose
+  points are settled, and two simple bots: random and the yardstick. It has no
+  dependencies and builds anywhere.
 - `euchre_train/` is the `euchre` program: the network, learning, Elo tests,
   matches and the export for the browser. It runs on the GPU through
   [tch](https://github.com/LaurentMazare/tch-rs), which calls libtorch.
+- `euchre_web/` has the app's bots: the same search, and the network's maths for
+  browsers. `build_web.sh` compiles them to WebAssembly and puts them in the app.
 
 ## How it learns
 
@@ -43,6 +46,36 @@ There are two versions:
 A hand takes longer this way (see [Speed](#speed)). So the bonus for varied
 choices fades by the clock, over the 1.8 hours that 250 million hands took in the
 first run.
+
+### What it gained
+
+`run4` learned this way, with version B, for 55 hours. Its best copy wins **50.74
+in 100** (± 0.05) against `run1`'s best copy, which learned without search. They
+played 4 million games on new deals, and neither one searched. Before the run, we
+had set the bar at 50.7.
+
+| Training time | Wins in 100 against `run1`'s best copy | Against the yardstick |
+| --- | --- | --- |
+| 10 minutes | 23.8 | 53.8 |
+| 15 minutes | 40.8 | 73.4 |
+| 1 hour | 47.0 | 76.9 |
+| 2 hours | 48.9 | 76.8 |
+| 5 hours | 49.7 | 76.8 |
+| 14 hours | 50.3 | 76.9 |
+| 19 hours (learning rate drops to 0.0003) | 50.4 | 76.8 |
+| 31 hours (drops to 0.0001) | 50.6 | 76.9 |
+| 54.5 hours (the best copy) | 50.8 | 77.0 |
+
+These are 400,000 games (± 0.15) against `run1`'s best copy and 100,000 (± 0.3)
+against the yardstick.
+
+- **Some of the gain comes from the longer run.** After 14 hours, as long as `run1`
+  trained, `run4` was at 50.3. After 27 hours it was at 50.6, while `run2`, without
+  search, got to 50.3 in the same time.
+- **The yardstick hardly notices.** Both networks win 77 in 100 against it.
+- **The network took in about a fifth of what the search can find.** Searching
+  while it plays still helps, but less than before (see
+  [below](#searching-while-it-plays)).
 
 ### Why we chose version B
 
@@ -112,12 +145,34 @@ Since the long run may take as long as it needs, that's still an open question.
 We decided to train with one version from start to finish, and logic and trial
 both point to B.
 
+### Real deals or guessed ones?
+
+In training, the search plays the cards out on the real deal. That isn't cheating:
+the network never sees the hidden cards, and each position comes up with every
+deal that fits it, as often as it really happens. So over many hands, it learns
+from the same averages as if it had guessed the deals.
+
+A guessed deal has to be likely, so guessing means asking the network about
+thousands of hands first. In return, every position gets an average over many
+deals instead of one lucky or unlucky one. We checked whether that's worth it:
+
+- **Early on, it's far too slow.** We gave both ways the same computing time, 75
+  seconds, to improve a young network. Real deals taught it 4.3 thousandths of a
+  point a hand (± 0.5), and 300 guesses for each position taught it 0.5 (± 0.3).
+- **At the end, there's nothing left for it to teach.** We took `run4`'s best copy
+  and learned the last layer again, on averages over guessed deals. It got no
+  better: -1.3 (± 0.7) and -0.6 (± 0.6) thousandths of a point a hand in two tries.
+  Real deals gave 0.1 (± 0.4).
+
+The search still finds better cards while the bot plays, so the network isn't
+perfect. But less luck in its lessons doesn't help it any more. We think it has
+reached what a network of this size can hold. We only tested the last layer,
+though. A full run on guessed deals would take many times as long as this one.
+
 ### Why trick 1 is left out
 
-We measured how much the bot in the app gains from searching while it plays. It
-guesses the hidden cards many times, plays each legal card out on every guess
-and picks the best one (IIMC, see `notes.txt`). This is what that adds, in wins
-in 100 games:
+We measured how much `run1`'s best copy gains from
+[searching while it plays](#searching-while-it-plays), in wins in 100 games:
 
 | Guesses | Trick 1 | Trick 2 | Trick 3 | Trick 4 |
 | --- | --- | --- | --- | --- |
@@ -131,9 +186,9 @@ The margin of error is about 0.05 for trick 1 and 0.1 to 0.2 for the others.
   only 0.04 points apart on average, and the luck of a single deal is worth about
   0.9 points. It takes thousands of guesses to tell such cards apart. With 100,
   the search does more harm than good.
-- **It's the slowest trick.** The whole hand is still to be played. On a laptop,
-  1,000 guesses would take 4 to 5 seconds in trick 1, against 2.3 in trick 2, 0.7
-  in trick 3 and 0.1 in trick 4.
+- **It's the slowest trick.** The whole hand is still to be played. In the app on a
+  laptop, 1,000 guesses take 2.8 seconds on average in trick 1, against 0.8 in
+  trick 2, 0.2 in trick 3 and less than 0.1 in trick 4.
 - **It would slow down training.** Trick 1 would more than double the extra work,
   for about 7% of what the search can find.
 
@@ -151,6 +206,48 @@ of times. That's enough for normal training to see through the luck. From trick
 
 Against casual players, better bids do gain something, but only for a bot that
 knows how those players play.
+
+## Searching while it plays
+
+The app's bots also search before they play a card in tricks 2 to 4
+(`search.rs`). They can't look at the real deal, so they guess it. The method is
+called IIMC (Imperfect Information Monte Carlo):
+
+1. List every hand that each other player could hold.
+2. Weigh each one by how likely the network would have made that player's bids and
+   plays with it.
+3. Draw up to 1,000 deals from those lists.
+4. Play every legal card out on each deal, with everyone making the network's
+   favourite moves and seeing only their own cards.
+5. Take the card with the best average, if it leads the network's own pick by at
+   least one standard error. Otherwise the lead could be luck.
+
+This is what it adds with 1,000 guesses, in wins in 100 games:
+
+| | Trick 2 | Trick 3 | Trick 4 |
+| --- | --- | --- | --- |
+| `run1`'s best copy | 0.7 | 1.3 | 0.7 |
+| `run4`'s best copy, trained with search | 0.6 | 1.0 | 0.5 |
+
+In whole games, `run4`'s best copy wins 51.9 in 100 (± 1.0) with search against
+itself without, and 51.6 (± 1.0) against `run1`'s best copy without. Against two
+yardsticks it wins 77.3 (± 0.8) with search and 77.0 (± 0.3) without. The matches
+with search are at 10,000 games each so far.
+
+- **It has to use what everyone has done.** When it treated every possible deal as
+  equally likely, the bot got weaker.
+- **People get more leeway than bots.** The search expects a bot to make the
+  network's favourite move 9 times in 10. For a person, it goes by the network's
+  odds, and one move in 10 can be anything.
+- **ISMCTS did worse.** It builds one tree of moves over all the guesses. With the
+  same number of play-outs, it won 1.6 more games in 100 than `run1`'s best copy
+  without search, against 2.5 for IIMC. When the network judged positions instead of
+  playing the hands out, that was 0.7.
+
+In the app, nearly all of the time goes to the network's maths, so
+`euchre_web/src/net.rs` does that itself. It's about twice as fast on one core as
+onnxruntime-web, which the app used before, with the same scores (within 0.0001).
+It also saves a 15 MB download.
 
 ## How it's measured
 
@@ -194,14 +291,16 @@ off:
 
 ## The runs so far
 
-| Run | What it did | Training time | Best copy | Elo |
+| Run | What it did | Training time | Best copy | Wins in 100 against `run1`'s |
 | --- | --- | --- | --- | --- |
-| `run1` | learned from scratch | 15 hours | `s0244024` | 972 |
-| `run2` | carried on from there with a helper | 12 hours | `s0372908` | 974 |
+| `run1` | learned from scratch | 15 hours | `s0244024` | |
+| `run2` | carried on from there with a helper | 12 hours | `s0372908` | 50.3 |
+| `run3` | learned from scratch with search, version A | 2 hours | `s0016722` | 48.7 |
+| `run4` | the same with version B | 55 hours | `s0493179` | 50.7 |
 
-The app uses `s0244024`, which had played 2 billion hands. We'd have kept the
-helper's version for a gain of 5 Elo or more. In 400,000 games between the two,
-it won 50.3%, and both do equally well against the yardstick. The
+The app uses `s0493179`, which had played 4 billion hands. We'd have kept `run2`'s
+version for a gain of 5 Elo or more, but it was only 2. Elo ratings from different
+runs can't be compared, so the table shows wins. The
 [main README](../README.md#how-strong-are-the-bots) has the full results.
 
 ## Setting up asus-nvidia
@@ -236,17 +335,23 @@ R=$EUCHRE_HOME/runs/run1
 ./target/release/euchre train --run R3 --search a # the same, learning with search
 ./target/release/euchre train --run R2 --from $R  # carry on from R's best, with a helper
 ./target/release/euchre match A B --games 20000   # random, yardstick, or a saved copy
+./target/release/euchre match A:1000 B            # A looks ahead on 1,000 deals
 ./target/release/euchre export $R/snapshots/NAME.safetensors current.onnx
 ```
 
 To use an exported network in the app, copy it to `public/models/current.onnx`.
+After a change to `euchre_core` or `euchre_web`, run `./build_web.sh` on your own
+computer to compile the app's bots again.
 
 `train` also takes `--minutes N`, to stop after N minutes. Runs with the same
 `--seed N` start from the same random network. To carry on with a run that uses
 search, give it `--search` again.
 
 `match` also takes `--partner P`, which seats P across from A instead of a
-second A, and `--seed N` for different deals.
+second A, and `--seed N` for different deals. With `:1000` after its name, a saved
+copy looks ahead before it plays a card, like the app's bots, and expects the
+random bot and the yardstick to play like people. 10,000 of those games take about
+25 minutes.
 
 ## Long runs
 

@@ -5,17 +5,20 @@ Vite 8). You sit at the bottom with a bot partner across from you, against two
 bots, Ada (left) and Boyd (right).
 
 All three bots are the same neural network, which learned Euchre by playing
-itself (see [training/](training/README.md)). It runs in the browser, in about a
-millisecond a move, and each bot sees only what a player in its seat could.
+itself (see [training/](training/README.md)). From the second trick on, they also
+look ahead before they play a card: they guess the hidden cards up to 1,000 times,
+play every guess out, and pick the card that does best. It all runs in the
+browser, and each bot sees only what a player in its seat could.
 
 The app gets every bot move from one function, `bestMove(state)`, so another
 engine can take over without touching the UI. This is the same pattern as the
 sibling `fox-lite-ai-engine`, `chess-ai-engine` and the poker repos.
 
-The bots play instantly. A finished trick stays on the table, the winner
-highlighted, until you click anywhere, except while you sit out (your partner
-went alone), when the hand plays straight through to its result. The bots'
-cards are always face down.
+Bids and the first trick are instant. After that, a card takes up to 2 seconds,
+and a bar shows which bot is thinking. A finished trick stays on the table, the
+winner highlighted, until you click anywhere. While you sit out (your partner went
+alone), the hand plays itself, and each trick stays until the next card is led.
+The bots' cards are always face down.
 
 ## How strong are the bots?
 
@@ -28,44 +31,60 @@ swapped.
 | Random legal moves | 0.04 |
 | The best bot we made from rules and a table of bids | 69.0 |
 | The same bot, testing each card on 100 guesses at the hidden cards | 75.1 |
-| **The network in this app** | **76.8** |
+| The network alone | 77.0 |
+| **The network, looking ahead (in this app)** | **77.3** |
 | A cheat that sees everyone's cards during play | 86.3 |
 
-The margin of error is about 0.3, or 0.7 for the bot that guesses. Random and
-the yardstick are in `training/euchre_core`; the other three comparison bots
-were throwaway programs and aren't in this repo.
+The margin of error is about 0.3, but 0.7 for the rule-based bot that guesses and
+0.8 for this app's bots. Random and the yardstick are in `training/euchre_core`;
+the other three comparison bots were throwaway programs and aren't in this repo.
 
-In the app, you're one of the four players:
+Against each other, the differences are clearer:
 
-- With a yardstick as its partner, the network wins 66.4 in 100 against two
-  yardsticks.
-- With a yardstick in your seat and the network in the other three, your team
-  wins 36.5 in 100. With random moves from your seat instead, it wins 4.4.
+| Match | Wins in 100 games |
+| --- | --- |
+| The network against the old one (in the app until December 30, 2026) | 50.7 |
+| The network, looking ahead, against the network alone | 51.9 |
+| The network, looking ahead, against the old one | 51.6 |
 
-The network trained for 15 hours. Its Elo comes from matches between saved
-copies, with random play at 0:
+The first match was 4 million games (± 0.05). The other two are at 10,000 games so
+far (± 1.0).
 
-| Training time | Elo | Wins in 100 games against the yardstick |
+In the app, you're one of the four players. Without looking ahead:
+
+- With a yardstick as its partner, a bot wins 66.2 in 100 against two yardsticks.
+- With a yardstick in your seat and bots in the other three, your team wins 36.2
+  in 100. With random moves from your seat instead, it wins 4.4.
+
+Looking ahead hardly changes that. With a yardstick in your seat, your team won 36.5
+(± 0.9) when all three bots looked ahead.
+
+The network trained for 55 hours. This is how saved copies did along the way,
+without looking ahead:
+
+| Training time | Wins in 100 games against the old network | Against the yardstick |
 | --- | --- | --- |
-| 5 minutes | 835 | 62.0 |
-| 10 minutes | 925 | 75.7 |
-| 15 minutes | 933 | 76.2 |
-| 1 hour | 955 | 76.7 |
-| 5 hours | 969 | 76.9 |
-| 14.5 hours (in the app) | 972 | 76.8 |
+| 5 minutes | 1.0 | 0.1 |
+| 10 minutes | 23.8 | 53.8 |
+| 15 minutes | 40.8 | 73.4 |
+| 1 hour | 47.0 | 76.9 |
+| 5 hours | 49.7 | 76.8 |
+| 14 hours | 50.3 | 76.9 |
+| 54.5 hours (in the app) | 50.7 | 77.0 |
 
 What we learned along the way:
 
 - After the first hour, the copies kept getting better at beating each other but
   not at beating the yardstick.
 - Beating random play says little. Any decent bot wins about 99.9 of those games
-  in 100, so the Elo tests rely on matches against older copies.
+  in 100, so the training compares its copies with each other.
 - Luck limits every bot. Even the cheat loses 14 games in 100.
-- Good Euchre means going alone a lot. In training, the network does it on 23%
+- Good Euchre means going alone a lot. In training, the network does it on 22%
   of hands and makes 80% of its calls. It lets about 1 hand in 10,000 be thrown
   in.
-- A second network that saw all four hands helped with 12 more hours of
-  training. That added only 2 Elo, so the app uses the copy from before.
+- The network learned from looking ahead too, on the real cards. That made it a
+  little stronger, even when it plays without looking ahead (see
+  [training/](training/README.md#learning-with-search)).
 - The bots don't look at the score, so they play the same at 9–9 as at 0–0.
   `notes.txt` has ideas for changing that.
 
@@ -143,8 +162,12 @@ src/
   App.tsx               the game hook -> <Table>, and <LoadError> if needed
   engine/
     game.ts             pure Euchre rules — no React, no side effects
-    neural.ts           the AI — bestMove(state) returns the network's move
-    encode.ts           what the network sees and how its moves are numbered
+    search.ts           the AI — bestMove(state) looks ahead, then picks a move
+    judge.worker.ts     runs the network for search.ts, on several cores
+    search.wasm         the search and the network, from training/build_web.sh
+    search-fast.wasm    the same, for browsers that can run it faster
+    encode.ts           what the bots know and how their moves are numbered
+    neural.ts           the network alone, through onnxruntime-web
     random.ts           the first AI — a random legal move
   hooks/
     useGame.ts          holds the state; runs the bots to your next decision
@@ -152,6 +175,7 @@ src/
     shared/
       types.ts          TableProps, the contract both tables implement
       labels.ts         bid labels, result lines, playable cards, suit symbols
+      ThinkBar.tsx      the bar next to a bot that's thinking
       LoadError.tsx     the message shown when the network can't load
     foxlite/            the fox-lite table (default)
       Table             the page and its three-by-three grid
@@ -178,7 +202,8 @@ training/               the trainer, all in Rust (see its README)
 different engine, change that one line:
 
 ```ts
-import { bestMove } from "../engine/neural";     // current: the network
+import { bestMove } from "../engine/search";     // current: the network, looking ahead
+// import { bestMove } from "../engine/neural";  // the network alone
 // import { bestMove } from "../engine/random";  // random legal moves
 ```
 
@@ -190,14 +215,27 @@ bestMove(state)   // state: GameState (see engine/game.ts)
 Actions are `{ type: "pass" }`, `{ type: "order-up", alone }`,
 `{ type: "call", suit, alone }`, `{ type: "discard", card }` and
 `{ type: "play", card }`. `legalActions(state)` returns exactly what the player
-to act may do. The hook `await`s each move, because the network runs
-asynchronously. A remote service would work too.
+to act may do. The hook `await`s each move, because the bots think in the
+background. A remote service would work too.
 
 If the network can't load, a message with a **Try again** button appears over
 the table. The bots never fall back to random moves.
 
-`encode.ts` has to match `training/euchre_core/src/encode.rs` exactly. If you
-change what the network sees, change both and train a new network.
+`encode.ts` has to match the Rust code exactly: `euchre_core/src/encode.rs` for
+what the network sees, and `euchre_web/src/lib.rs` for what a bot tells the search.
+If you change what the network sees, change it in both languages and train a new
+network.
+
+### How the bots think
+
+`search.ts` tells the search only what a bot can know: its own cards and
+everything that's been played or bid. The search lists the hands that the others
+could have, weighs them by what they've done so far, and plays out deals drawn from
+those lists (see [training/](training/README.md#searching-while-it-plays)). The
+network judges about 13,000 positions for a card in trick 2, so up to four workers
+share them. On a laptop, that takes 0.8 seconds on average in trick 2, 0.2 in trick
+3 and less than 0.1 in trick 4. After 2 seconds, a bot plays the best card it has
+found.
 
 The random bot bids in stages, so making trump isn't weighted by how many ways
 there are to make it: a coin flip between passing and making trump, then a

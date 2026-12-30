@@ -35,26 +35,6 @@
         * The rule shouldn't start any earlier than 8 points. At 7, going
             alone can win the game but a partner hand can't, and we
             estimated the same rule would lose about 0.4 games in 100.
-    - Add search, so that the bot looks ahead before it plays a card
-        * From trick 2 on, the bot would guess the hidden hands from what
-            everyone has done so far, play each card out on about 300 of
-            those deals, and pick the card with the best average. This is
-            called IIMC (Imperfect Information Monte Carlo).
-        * We tested this on 12/27/2026. It won about 2.5 more games in 100
-            against the same bot without search. It helped less against
-            casual players, because it assumes that they play like the
-            bot.
-        * It has to use what everyone has done. The bot got weaker when
-            it treated every possible deal as equally likely.
-        * We also tested ISMCTS, with the same number of playouts. It won
-            about 1.6 more games in 100, or 0.7 when the model judged
-            positions, like in chess-ai-engine, instead of playing the
-            hands out.
-        * A move took about 0.1 seconds on asus-nvidia. In the browser,
-            without a GPU, it would take up to about 3 seconds.
-        * Another option is to only use the search during training. Then
-            the model could learn from it, and the bots would still play
-            instantly.
     - Make training about 30% faster by merging the GPU's small steps
         * Right now libtorch runs each layer of the model as several small
             GPU jobs, and each job reads its numbers from memory and writes
