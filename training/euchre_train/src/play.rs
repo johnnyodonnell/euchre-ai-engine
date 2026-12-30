@@ -8,6 +8,7 @@ use euchre_core::cards::cards;
 use euchre_core::encode::{encode, encode_hidden, PACKED};
 use euchre_core::hand::*;
 use euchre_core::rng::Rng;
+use euchre_core::search::Search;
 use euchre_core::settled::settled_points;
 use tch::Tensor;
 
@@ -82,7 +83,7 @@ pub fn self_play(io: &Io, weights: &[Tensor], n: usize, search: bool, rng: &mut 
         let from = who.len();
         live.retain(|&i| {
             let h = &mut hands[i as usize];
-            let Some(legal) = next_choice(h) else { return false };
+            let Some(legal) = h.next_choice() else { return false };
             d.packed.extend(encode(h));
             d.hidden.extend(encode_hidden(h));
             d.legal.push(legal as i64);
@@ -182,7 +183,7 @@ fn play_out(io: &Io, weights: &[Tensor], hands: &mut [Hand]) {
                     }
                     let (mut packed, mut legals) = (Vec::new(), Vec::new());
                     live.retain_mut(|h| {
-                        let Some(legal) = next_choice(h) else { return false };
+                        let Some(legal) = h.next_choice() else { return false };
                         if let Some(points) = settled_points(h) {
                             h.points = points;
                             return false;
@@ -203,16 +204,47 @@ fn play_out(io: &Io, weights: &[Tensor], hands: &mut [Hand]) {
     });
 }
 
-/// Make forced moves until there's a choice. None once the hand is over.
-fn next_choice(h: &mut Hand) -> Option<u64> {
-    loop {
-        let legal = h.legal();
-        match legal.count_ones() {
-            0 => return None,
-            1 => h.apply(legal.trailing_zeros() as u8),
-            _ => return Some(legal),
+/// Threads that look ahead, and how many decisions each has under way at once.
+const THINKERS: usize = 10;
+const DECISIONS: usize = 32;
+
+/// The cards a network plays in these hands if it looks ahead first, as the app's
+/// bots do, on this many deals. With each hand come the seats that a person has.
+fn look_ahead(io: &Io, weights: &[Tensor], hands: &[(&Hand, u8)], deals: usize, seed: u64) -> Vec<u8> {
+    let mut moves = vec![0; hands.len()];
+    let todo = Mutex::new(hands.iter().zip(&mut moves).zip(seed..));
+    std::thread::scope(|scope| {
+        for _ in 0..THINKERS {
+            let todo = &todo;
+            let (io, weights) = (io.share(), weights.iter().map(Tensor::shallow_clone).collect::<Vec<_>>());
+            scope.spawn(move || {
+                let mut live: Vec<(Search, &mut u8)> = Vec::new();
+                loop {
+                    // New decisions take the place of finished ones.
+                    let new = todo.lock().unwrap().by_ref().take(DECISIONS - live.len()).collect::<Vec<_>>();
+                    let start = |((&(h, people), mv), seed)| (Search::new(h, deals, people, seed), mv);
+                    live.extend(new.into_iter().map(start));
+                    if live.is_empty() {
+                        return;
+                    }
+                    let packed: Vec<u8> = live.iter().flat_map(|(s, _)| s.batch()).copied().collect();
+                    let scores: Vec<f32> = packed.chunks(BATCH * PACKED).flat_map(|p| io.judge(&weights, p)).collect();
+                    let mut scores = &scores[..];
+                    live.retain_mut(|(search, mv)| {
+                        let (mine, rest) = scores.split_at(search.batch().len() / PACKED * MOVES);
+                        scores = rest;
+                        search.answer(mine);
+                        let done = search.batch().is_empty();
+                        if done {
+                            **mv = search.best();
+                        }
+                        !done
+                    });
+                }
+            });
         }
-    }
+    });
+    moves
 }
 
 /// Something that can sit at the table.
@@ -222,22 +254,28 @@ pub enum Player {
     Yardstick,
     /// A network's weights, ready for the maths. It always plays its favourite move.
     Net(Vec<Tensor>),
+    /// A network that looks ahead before it plays a card, on this many deals.
+    Thinker(Vec<Tensor>, usize),
 }
 
 impl Player {
     /// `random`, `yardstick`, or a saved network: its averaged weights, or its latest ones
-    /// with `:raw` after the path (checkpoints only).
+    /// with `:raw` after the path (checkpoints only). With `:1000` at the end, it looks
+    /// ahead on 1,000 deals.
     pub fn load(name: &str, io: &Io) -> Player {
         match name {
             "random" => return Player::Random,
             "yardstick" => return Player::Yardstick,
             _ => {}
         }
+        let deals = |(name, n): (_, &str)| Some((name, n.parse().ok()?));
+        let (name, deals) = name.rsplit_once(':').and_then(deals).unwrap_or((name, 0));
         let (path, which) = match name.strip_suffix(":raw") {
             Some(p) => (p, "weights"),
             None => (name, "average"),
         };
-        Player::Net(net::cast(&net::pieces(&net::load(Path::new(path), which, io.device), Which::Player)))
+        let weights = net::cast(&net::pieces(&net::load(Path::new(path), which, io.device), Which::Player));
+        if deals > 0 { Player::Thinker(weights, deals) } else { Player::Net(weights) }
     }
 }
 
@@ -276,10 +314,17 @@ impl Game {
         self.deals += 1;
     }
 
-    /// Which of the four players is to act: a's two, then b's two.
-    fn player(&self) -> usize {
-        let place = (self.hand.to_act + 4 - self.shift) & 3;
+    /// Which of the four players has this seat: a's two, then b's two.
+    fn player(&self, seat: u8) -> usize {
+        let place = (seat + 4 - self.shift) & 3;
         [0, 2, 1, 3][place as usize]
+    }
+
+    /// The seats without a network, a bit for each. Bots that look ahead take those
+    /// players for people.
+    fn people(&self, players: &[&Player]) -> u8 {
+        let person = |&seat: &u8| matches!(players[self.player(seat)], Player::Random | Player::Yardstick);
+        (0..4).filter(person).map(|seat| 1 << seat).sum()
     }
 }
 
@@ -304,11 +349,12 @@ pub fn play_match(io: &Io, a: [&Player; 2], b: [&Player; 2], games: usize, seed:
         let mut packed: [Vec<u8>; 4] = Default::default();
         let mut legals: [Vec<i64>; 4] = Default::default();
         let mut waiting: [Vec<usize>; 4] = Default::default();
+        let mut thinking: [Vec<usize>; 4] = Default::default();
         let mut i = 0;
         'table: while i < tables.len() {
             let g = &mut tables[i];
             loop {
-                let Some(legal) = next_choice(&mut g.hand) else {
+                let Some(legal) = g.hand.next_choice() else {
                     let points = g.hand.points_for(g.shift) as i32;
                     g.score[(points < 0) as usize] += points.abs();
                     let [ours, theirs] = g.score;
@@ -320,11 +366,15 @@ pub fn play_match(io: &Io, a: [&Player; 2], b: [&Player; 2], games: usize, seed:
                     g.deal();
                     continue;
                 };
-                let p = g.player();
+                let p = g.player(g.hand.to_act);
                 match players[p] {
                     Player::Random => g.hand.apply(random_move(&g.hand, &mut rng)),
                     Player::Yardstick => g.hand.apply(yardstick_move(&g.hand)),
-                    Player::Net(_) => {
+                    Player::Thinker(..) if Search::looks_ahead(&g.hand) => {
+                        thinking[group[p]].push(i);
+                        break;
+                    }
+                    Player::Net(_) | Player::Thinker(..) => {
                         packed[group[p]].extend(encode(&g.hand));
                         legals[group[p]].push(legal as i64);
                         waiting[group[p]].push(i);
@@ -335,9 +385,17 @@ pub fn play_match(io: &Io, a: [&Player; 2], b: [&Player; 2], games: usize, seed:
             i += 1;
         }
         for p in 0..4 {
-            if let (Player::Net(w), false) = (players[p], waiting[p].is_empty()) {
+            let (Player::Net(w) | Player::Thinker(w, _)) = players[p] else { continue };
+            if !waiting[p].is_empty() {
                 let moves = io.choose(w, &packed[p], &legals[p], true);
                 for (&i, mv) in waiting[p].iter().zip(moves) {
+                    tables[i].hand.apply(mv);
+                }
+            }
+            if let (Player::Thinker(_, deals), false) = (players[p], thinking[p].is_empty()) {
+                let hands: Vec<_> = thinking[p].iter().map(|&i| (&tables[i].hand, tables[i].people(&players))).collect();
+                let moves = look_ahead(io, w, &hands, *deals, rng.next());
+                for (&i, mv) in thinking[p].iter().zip(moves) {
                     tables[i].hand.apply(mv);
                 }
             }

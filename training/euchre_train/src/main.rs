@@ -10,7 +10,8 @@
 //!       write a network for the browser
 //!
 //! A player is `random`, `yardstick` (rule-based, a solid casual player) or a
-//! saved network (runs/x/snapshots/y.safetensors).
+//! saved network (runs/x/snapshots/y.safetensors). With `:1000` after its name, a
+//! network looks ahead on 1,000 deals before it plays a card, like the app's bots.
 
 use std::path::Path;
 

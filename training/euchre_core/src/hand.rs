@@ -185,7 +185,22 @@ impl Hand {
         }
     }
 
-    fn start_play(&mut self) {
+    /// Make forced moves until there's a choice, and give the legal moves there.
+    /// None once the hand is over.
+    pub fn next_choice(&mut self) -> Option<u64> {
+        loop {
+            let legal = self.legal();
+            match legal.count_ones() {
+                0 => return None,
+                1 => self.apply(legal.trailing_zeros() as u8),
+                _ => return Some(legal),
+            }
+        }
+    }
+
+    /// The discard is done, and the first trick starts. On its own, this is for a
+    /// discard that we didn't see.
+    pub fn start_play(&mut self) {
         self.phase = Phase::Play;
         self.lead(self.left_of(self.dealer));
     }
@@ -211,7 +226,8 @@ impl Hand {
         }
     }
 
-    fn play(&mut self, card: u8) {
+    /// The seat to act plays this card. We needn't have known that they held it.
+    pub fn play(&mut self, card: u8) {
         let seat = self.to_act as usize;
         let led = self.led_suit();
         if led != NONE && effective_suit(card, self.trump) != led {

@@ -204,10 +204,21 @@ impl Io {
         })
     }
 
+    /// Every move's score in each position, `MOVES` for each, illegal moves too.
+    pub fn judge(&self, w: &[Tensor], packed: &[u8]) -> Vec<f32> {
+        no_grad(|| {
+            let scores = self.all_scores(w, packed).view([-1]).to_device(Device::Cpu);
+            Vec::<f32>::try_from(scores).expect("scores")
+        })
+    }
+
     fn scores(&self, w: &[Tensor], packed: &[u8], legal: &[i64]) -> Tensor {
+        self.hide_illegal(&self.all_scores(w, packed), &Tensor::from_slice(legal).to_device(self.device))
+    }
+
+    fn all_scores(&self, w: &[Tensor], packed: &[u8]) -> Tensor {
         let x = Tensor::from_slice(packed).view([-1, PACKED as i64]).to_device(self.device);
-        let legal = Tensor::from_slice(legal).to_device(self.device);
-        self.hide_illegal(&forward_play(w, &self.unpack(&x)), &legal)
+        forward_play(w, &self.unpack(&x))
     }
 
     /// A copy for another thread. It uses the same memory.

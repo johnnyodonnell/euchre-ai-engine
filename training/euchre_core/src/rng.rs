@@ -33,6 +33,11 @@ impl Rng {
         (((self.next() >> 32) * n as u64) >> 32) as u32
     }
 
+    /// A random number from 0 up to, but not including, 1.
+    pub fn unit(&mut self) -> f64 {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
+
     /// One of the bits set in `mask`, by position.
     pub fn pick_bit(&mut self, mut mask: u64) -> u8 {
         for _ in 0..self.below(mask.count_ones()) {
