@@ -32,11 +32,11 @@ swapped.
 | The best bot we made from rules and a table of bids | 69.0 |
 | The same bot, testing each card on 100 guesses at the hidden cards | 75.1 |
 | The network alone | 77.0 |
-| **The network, looking ahead (in this app)** | **77.3** |
+| **The network, looking ahead (in this app)** | **77.2** |
 | A cheat that sees everyone's cards during play | 86.3 |
 
 The margin of error is about 0.3, but 0.7 for the rule-based bot that guesses and
-0.8 for this app's bots. Random and the yardstick are in `training/euchre_core`;
+0.4 for this app's bots. Random and the yardstick are in `training/euchre_core`;
 the other three comparison bots were throwaway programs and aren't in this repo.
 
 Against each other, the differences are clearer:
@@ -44,20 +44,23 @@ Against each other, the differences are clearer:
 | Match | Wins in 100 games |
 | --- | --- |
 | The network against the old one (in the app until December 30, 2026) | 50.7 |
-| The network, looking ahead, against the network alone | 51.9 |
-| The network, looking ahead, against the old one | 51.6 |
+| The network, looking ahead, against the network alone | 52.1 |
+| The network, looking ahead, against the old one | 51.7 |
 
-The first match was 4 million games (± 0.05). The other two are at 10,000 games so
-far (± 1.0).
+The first match was 4 million games (± 0.05), and the other two were 40,000 each
+(± 0.5).
 
-In the app, you're one of the four players. Without looking ahead:
+Looking ahead helps most against players who play like the network, because the bots
+guess the hidden cards from what the network would have done. Against a casual player,
+we couldn't measure a difference.
 
-- With a yardstick as its partner, a bot wins 66.2 in 100 against two yardsticks.
-- With a yardstick in your seat and bots in the other three, your team wins 36.2
-  in 100. With random moves from your seat instead, it wins 4.4.
+In the app, you're one of the four players:
 
-Looking ahead hardly changes that. With a yardstick in your seat, your team won 36.5
-(± 0.9) when all three bots looked ahead.
+- With a yardstick in your seat and bots in the other three, your team wins 36.2 in
+  100, or 36.5 (± 0.9) when the bots look ahead.
+- With random moves from your seat instead, it wins 4.4, or 4.1 (± 0.4).
+- With a yardstick as its partner, a bot wins 66.2 in 100 against two yardsticks, or
+  66.7 (± 0.9) if it looks ahead.
 
 The network trained for 55 hours. This is how saved copies did along the way,
 without looking ahead:

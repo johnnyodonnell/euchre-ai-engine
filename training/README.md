@@ -229,10 +229,9 @@ This is what it adds with 1,000 guesses, in wins in 100 games:
 | `run1`'s best copy | 0.7 | 1.3 | 0.7 |
 | `run4`'s best copy, trained with search | 0.6 | 1.0 | 0.5 |
 
-In whole games, `run4`'s best copy wins 51.9 in 100 (± 1.0) with search against
-itself without, and 51.6 (± 1.0) against `run1`'s best copy without. Against two
-yardsticks it wins 77.3 (± 0.8) with search and 77.0 (± 0.3) without. The matches
-with search are at 10,000 games each so far.
+In whole games, `run4`'s best copy wins 52.1 in 100 (± 0.5) with search against
+itself without, and 51.7 (± 0.5) against `run1`'s best copy without. Against two
+yardsticks it wins 77.2 (± 0.4) with search and 77.0 (± 0.3) without.
 
 - **It has to use what everyone has done.** When it treated every possible deal as
   equally likely, the bot got weaker.
