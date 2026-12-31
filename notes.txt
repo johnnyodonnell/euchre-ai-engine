@@ -1,5 +1,4 @@
 
-
 * Future ideas
     - Bigger neural network
     - Change how the model is rewarded so that it includes the game score
@@ -57,4 +56,20 @@
             hour each, would take about two hours.
         * The prototype is on asus-nvidia, in checks/throughput. One of the
             four programs is in Rust so far, and the others are in C++.
+
+
+* Completed ideas
+    - We added IIMC search to our neural network based bot, and we
+            achieved modest gains. I'm happy with those gains but
+            they were nowhere near the chess-ai-engine's
+            (https://github.com/johnnyodonnell/chess-ai-engine) gains.
+            Interestingly, when we added IIMC to fox-lite's
+            (https://github.com/johnnyodonnell/fox-lite-ai-engine)
+            neural network based bot, we saw improvement against
+            itself but regression against other neural networks.
+            I'm not sure why that is, and I've worked with Claude
+            to try to explain it, but so far I haven't gotten a
+            satisfying answer. Nonetheless, I've added some of my own
+            ideas for why search doesn't always help over in fox-lite's
+            repo.
 
