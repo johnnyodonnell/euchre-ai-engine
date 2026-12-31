@@ -72,4 +72,6 @@
             satisfying answer. Nonetheless, I've added some of my own
             ideas for why search doesn't always help over in fox-lite's
             repo.
+        * I believe this repo also has some analysis that was done by
+                Claude wrt how search helps with games like this.
 
